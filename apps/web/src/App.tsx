@@ -1,0 +1,242 @@
+import { Fragment, useCallback, useEffect, useState } from 'react';
+import {
+  api,
+  fmtPct,
+  groupByState,
+  type Application,
+  type Opportunity,
+  type SearchProfile,
+  type Summary,
+} from './api';
+import './styles.css';
+
+type Tab = 'dashboard' | 'opportunities' | 'pipeline' | 'profiles';
+const TABS: Tab[] = ['dashboard', 'opportunities', 'pipeline', 'profiles'];
+
+function useLoad<T>(path: string) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const reload = useCallback(() => {
+    api<T>(path)
+      .then((d) => {
+        setData(d);
+        setError(null);
+      })
+      .catch((e: Error) => setError(e.message));
+  }, [path]);
+  useEffect(reload, [reload]);
+  return { data, error, reload };
+}
+
+function Err({ msg }: { msg: string | null }) {
+  return msg ? <p className="err">{msg}</p> : null;
+}
+
+function Dashboard() {
+  const { data, error } = useLoad<Summary>('/analytics/summary');
+  if (error) return <Err msg={error} />;
+  if (!data) return <p>Loading…</p>;
+  return (
+    <section>
+      <div className="stats">
+        <div><b>{data.totals.applications}</b><span>Applications</span></div>
+        <div><b>{data.totals.submitted}</b><span>Submitted</span></div>
+        <div><b>{fmtPct(data.responseRatePct)}</b><span>Response rate</span></div>
+        <div><b>{fmtPct(data.interviewRatePct)}</b><span>Interview rate</span></div>
+      </div>
+      <h3>By state</h3>
+      <ul>{Object.entries(data.byState).map(([k, v]) => <li key={k}>{k}: {v}</li>)}</ul>
+      <h3>By search profile</h3>
+      {data.bySearchProfile.length === 0 ? <p>No data yet.</p> : (
+        <table><thead><tr><th>Profile</th><th>Apps</th><th>Submitted</th><th>Interviews</th></tr></thead>
+          <tbody>{data.bySearchProfile.map((r) => (
+            <tr key={r.searchProfileId}><td>{r.name}</td><td>{r.applications}</td><td>{r.submitted}</td><td>{r.interviews}</td></tr>
+          ))}</tbody></table>
+      )}
+    </section>
+  );
+}
+
+function Opportunities() {
+  const { data, error, reload } = useLoad<{ opportunities: Opportunity[] }>('/opportunities');
+  const [open, setOpen] = useState<number | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [form, setForm] = useState({ title: '', companyName: '', descriptionText: '' });
+  const [query, setQuery] = useState('');
+
+  const run = async (fn: () => Promise<unknown>, ok: string) => {
+    try {
+      await fn();
+      setMsg(ok);
+      reload();
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+  };
+
+  return (
+    <section>
+      <Err msg={error} />
+      {msg && <p className="note">{msg}</p>}
+      <form
+        className="row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void run(() => api('/opportunities', { method: 'POST', body: form }), 'Opportunity added').then(() =>
+            setForm({ title: '', companyName: '', descriptionText: '' }),
+          );
+        }}
+      >
+        <input placeholder="Title" required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+        <input placeholder="Company" required value={form.companyName} onChange={(e) => setForm({ ...form, companyName: e.target.value })} />
+        <input placeholder="Description / keywords" value={form.descriptionText} onChange={(e) => setForm({ ...form, descriptionText: e.target.value })} />
+        <button>Add manually</button>
+      </form>
+      <div className="row">
+        <input placeholder="Discover remote jobs (query)" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <button onClick={() => void run(async () => {
+          const r = await api<{ fetched: number; created: number }>('/discovery/run', { method: 'POST', body: { source: 'remotive', query } });
+          setMsg(`Fetched ${r.fetched}, ${r.created} new (source: Remotive)`);
+        }, '')}>Run discovery</button>
+      </div>
+      <table>
+        <thead><tr><th>Score</th><th>Role</th><th>Company</th><th>Where</th><th /></tr></thead>
+        <tbody>
+          {data?.opportunities.map((o) => (
+            <Fragment key={o.id}>
+              <tr>
+                <td>{o.match ? o.match.score.toFixed(1) : '—'}</td>
+                <td>{o.postingUrl ? <a href={o.postingUrl} target="_blank" rel="noreferrer">{o.title}</a> : o.title}</td>
+                <td>{o.companyName}</td>
+                <td>{o.workMode ?? o.locationRaw ?? '—'}</td>
+                <td>
+                  <button onClick={() => setOpen(open === o.id ? null : o.id)}>Why?</button>{' '}
+                  <button onClick={() => void run(() => api('/applications', { method: 'POST', body: { opportunityId: o.id } }), 'Added to pipeline')}>Track</button>
+                </td>
+              </tr>
+              {open === o.id && (
+                <tr><td colSpan={5}>
+                  {o.match ? (
+                    <div className="why">
+                      <ul>{Object.entries(o.match.breakdown.dimensions).map(([k, d]) => (
+                        <li key={k}><b>{k}</b> {(d.value * 100).toFixed(0)}% (weight {d.weight}) — {d.reason}</li>
+                      ))}</ul>
+                      <p>Matched: {o.match.breakdown.matchedTerms.join(', ') || '—'} · Missing: {o.match.breakdown.missingTerms.join(', ') || '—'}</p>
+                      <p>Skills you have: {o.match.breakdown.skills.have.join(', ') || '—'} · Gaps: {o.match.breakdown.skills.gaps.join(', ') || '—'}</p>
+                    </div>
+                  ) : <p>Activate a search profile to score this.</p>}
+                </td></tr>
+              )}
+            </Fragment>
+          ))}
+        </tbody>
+      </table>
+      {data?.opportunities.length === 0 && <p>No opportunities yet — add one or run discovery.</p>}
+    </section>
+  );
+}
+
+function Pipeline() {
+  const apps = useLoad<Application[]>('/applications');
+  const transitions = useLoad<Record<string, string[]>>('/applications/transitions');
+  const [msg, setMsg] = useState<string | null>(null);
+
+  const move = async (id: number, to: string) => {
+    try {
+      await api(`/applications/${id}/transition`, { method: 'POST', body: { to } });
+      setMsg(null);
+      apps.reload();
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+  };
+  const groups = groupByState(apps.data ?? []);
+  return (
+    <section>
+      <Err msg={apps.error ?? transitions.error} />
+      {msg && <p className="err">{msg}</p>}
+      <p className="note">Submission is a human step: an application must pass READY_FOR_REVIEW before it can be SUBMITTED.</p>
+      <div className="board">
+        {Object.entries(groups).map(([state, list]) => (
+          <div key={state} className="col">
+            <h4>{state} ({list.length})</h4>
+            {list.map((a) => (
+              <div key={a.id} className="card">
+                <b>{a.opportunity.title}</b>
+                <div>{a.opportunity.companyName}</div>
+                <div className="moves">
+                  {(transitions.data?.[a.state] ?? []).map((to) => (
+                    <button key={to} onClick={() => void move(a.id, to)}>{to}</button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+      {apps.data?.length === 0 && <p>No applications yet. Track one from Opportunities.</p>}
+    </section>
+  );
+}
+
+function Profiles() {
+  const { data, error, reload } = useLoad<SearchProfile[]>('/search-profiles');
+  const [name, setName] = useState('');
+  const [include, setInclude] = useState('');
+  const [exclude, setExclude] = useState('');
+  const [regions, setRegions] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+  const list = (v: string) => v.split(',').map((x) => x.trim()).filter(Boolean);
+
+  return (
+    <section>
+      <Err msg={error ?? msg} />
+      <ul>
+        {data?.map((p) => (
+          <li key={p.id}>
+            {p.name} {p.isActive ? <b>(active)</b> : (
+              <button onClick={() => void api(`/search-profiles/${p.id}/activate`, { method: 'POST' }).then(reload).catch((e: Error) => setMsg(e.message))}>Activate</button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <h3>New search profile</h3>
+      <form
+        className="col"
+        onSubmit={(e) => {
+          e.preventDefault();
+          api('/search-profiles', {
+            method: 'POST',
+            body: { name, includeTerms: list(include).map((term) => ({ term })), excludeTerms: list(exclude), regions: list(regions) },
+          })
+            .then(() => { setName(''); setInclude(''); setExclude(''); setRegions(''); setMsg(null); reload(); })
+            .catch((err: Error) => setMsg(err.message));
+        }}
+      >
+        <input placeholder="Name" required value={name} onChange={(e) => setName(e.target.value)} />
+        <input placeholder="Include terms (comma separated)" value={include} onChange={(e) => setInclude(e.target.value)} />
+        <input placeholder="Exclude terms" value={exclude} onChange={(e) => setExclude(e.target.value)} />
+        <input placeholder="Regions" value={regions} onChange={(e) => setRegions(e.target.value)} />
+        <button>Create</button>
+      </form>
+    </section>
+  );
+}
+
+export function App() {
+  const [tab, setTab] = useState<Tab>('dashboard');
+  return (
+    <main>
+      <header>
+        <h1>CareerOps</h1>
+        <nav>{TABS.map((t) => (
+          <button key={t} className={t === tab ? 'on' : ''} onClick={() => setTab(t)}>{t}</button>
+        ))}</nav>
+      </header>
+      {tab === 'dashboard' && <Dashboard />}
+      {tab === 'opportunities' && <Opportunities />}
+      {tab === 'pipeline' && <Pipeline />}
+      {tab === 'profiles' && <Profiles />}
+    </main>
+  );
+}

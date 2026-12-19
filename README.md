@@ -5,7 +5,7 @@
 **Career discovery, applications, outreach and analytics — in one platform.**
 
 ![Status](https://img.shields.io/badge/status-Phase%200%20Foundations-orange)
-![Structure](https://img.shields.io/badge/structure-monorepo-8A2BE2)
+![Structure](https://img.shields.io/badge/structure-flat-8A2BE2)
 ![Portfolio](https://img.shields.io/badge/type-flagship%20portfolio-0A66C2)
 
 ```
@@ -18,29 +18,35 @@ DISCOVER  →  MATCH  →  APPLY  →  REACH OUT  →  MEASURE
 
 ## 📍 Status
 
-> **Phase 0 — Foundations.** Repository scaffolding only. No implementation yet.
+> **MVP built (Phases 1–3 + analytics).** Discovery (Remotive adapter + manual/JSON import), deterministic explainable match scoring, a search-profile switcher, an application pipeline with a state machine and non-skippable review step, and an analytics summary. **Not built:** Outreach (Phase 4, needs platform ToS research first), AI-assisted drafting, auth (single-user by ADR).
+
+## ▶️ Run it
+
+```bash
+# API with in-memory Postgres (no setup, data resets on restart)
+cd apps/api && npm install && npm run dev:local
+# Web
+cd apps/web && npm install && npm run dev
+```
+
+For persistence: set `DATABASE_URL` in `apps/api/.env`, `npm run db:migrate`, then `npm run dev`.
 
 ## 🗂️ Structure
 
 ```
 CareerOps/
 ├── apps/
-│   ├── api/              🔌 backend service          (not started)
-│   └── web/              🖥️ dashboard UI             (not started)
-├── packages/
-│   ├── job-engine/       🔎 discovery + normalisation (not started)
-│   ├── matching-engine/  🎯 opportunity scoring       (not started)
-│   └── shared/           📦 shared types and schemas  (not started)
+│   ├── api/              🔌 Fastify + Drizzle: profiles, search profiles, opportunities, discovery, matching, applications, analytics
+│   └── web/              🖥️ React + Vite: dashboard, opportunities, pipeline, profiles
 ├── docs/
-│   ├── architecture/     🏛️ ADRs and system design
-│   └── security/         🔐 threat model, secrets handling
-└── tests/                🧪 suites, structure TBD per package
+│   ├── architecture/     🏛️ data model decisions, ADRs
+│   └── security/         🔐 secrets handling
+└── .github/workflows/    ⚙️ CI: lint, typecheck, test, secret scan
 ```
 
 ## 🛠️ How it's built
 
-- **Hands-on by design.** Rob owns every decision and builds the implementation.
-- **Claude acts as senior-engineer mentor only** — no unsolicited implementation.
+- **Rob owns every decision.** Implementation was handed to Claude on 2026-11-05 and the MVP built 2026-12-19; design choices are recorded in `docs/architecture/`.
 
 ## 📚 Reference
 
