@@ -18,3 +18,4 @@ th, td { text-align: left; padding: 6px; border-bottom: 1px solid #8884; }
 .err { color: #c0392b; }
 .note { opacity: 0.8; }
 .why { padding: 8px; background: #8881; border-radius: 6px; }
+.card textarea { width: 100%; box-sizing: border-box; margin-top: 4px; }

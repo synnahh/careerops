@@ -37,7 +37,7 @@ For persistence: set `DATABASE_URL` in `apps/api/.env`, `npm run db:migrate`, th
 CareerOps/
 ├── apps/
 │   ├── api/              🔌 Fastify + Drizzle: profiles, search profiles, opportunities, discovery, matching, applications, analytics
-│   └── web/              🖥️ React + Vite: dashboard, opportunities, pipeline, profiles
+│   └── web/              🖥️ React + Vite: dashboard, opportunities, pipeline, search profiles, candidate profile + skills
 ├── docs/
 │   ├── architecture/     🏛️ data model decisions, ADRs
 │   └── security/         🔐 secrets handling

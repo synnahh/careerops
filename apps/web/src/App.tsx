@@ -10,8 +10,8 @@ import {
 } from './api';
 import './styles.css';
 
-type Tab = 'dashboard' | 'opportunities' | 'pipeline' | 'profiles';
-const TABS: Tab[] = ['dashboard', 'opportunities', 'pipeline', 'profiles'];
+type Tab = 'dashboard' | 'opportunities' | 'pipeline' | 'profiles' | 'me';
+const TABS: Tab[] = ['dashboard', 'opportunities', 'pipeline', 'profiles', 'me'];
 
 function useLoad<T>(path: string) {
   const [data, setData] = useState<T | null>(null);
@@ -164,6 +164,15 @@ function Pipeline() {
               <div key={a.id} className="card">
                 <b>{a.opportunity.title}</b>
                 <div>{a.opportunity.companyName}</div>
+                <textarea
+                  placeholder="Notes"
+                  defaultValue={a.notes ?? ''}
+                  onBlur={(e) => {
+                    if (e.target.value !== (a.notes ?? '')) {
+                      api(`/applications/${a.id}`, { method: 'PATCH', body: { notes: e.target.value } }).then(apps.reload).catch((err: Error) => setMsg(err.message));
+                    }
+                  }}
+                />
                 <div className="moves">
                   {(transitions.data?.[a.state] ?? []).map((to) => (
                     <button key={to} onClick={() => void move(a.id, to)}>{to}</button>
@@ -223,6 +232,77 @@ function Profiles() {
   );
 }
 
+const LEVELS = ['student', 'graduate', 'junior', 'mid', 'senior'] as const;
+const PROF = ['aware', 'working', 'proficient', 'expert'] as const;
+
+function Me() {
+  const { data, error, reload } = useLoad<{
+    profile: { displayName: string; experienceLevel: string; locationBase: string | null; headline: string | null } | null;
+    skills: { name: string; proficiency: string }[];
+  }>('/profile');
+  const [name, setName] = useState('');
+  const [level, setLevel] = useState<string>('graduate');
+  const [loc, setLoc] = useState('');
+  const [skills, setSkills] = useState<{ name: string; proficiency: string }[]>([]);
+  const [skillName, setSkillName] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (data?.profile) {
+      setName(data.profile.displayName);
+      setLevel(data.profile.experienceLevel);
+      setLoc(data.profile.locationBase ?? '');
+    }
+    if (data) setSkills(data.skills);
+  }, [data]);
+
+  const save = async () => {
+    try {
+      await api('/profile', { method: 'PUT', body: { displayName: name, experienceLevel: level, locationBase: loc || null } });
+      await api('/profile/skills', { method: 'PUT', body: skills });
+      setMsg('Saved — matches rescored');
+      reload();
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+  };
+
+  return (
+    <section>
+      <Err msg={error} />
+      {msg && <p className="note">{msg}</p>}
+      <div className="row">
+        <input placeholder="Display name" value={name} onChange={(e) => setName(e.target.value)} />
+        <input placeholder="Base location" value={loc} onChange={(e) => setLoc(e.target.value)} />
+        <select value={level} onChange={(e) => setLevel(e.target.value)}>
+          {LEVELS.map((l) => <option key={l}>{l}</option>)}
+        </select>
+      </div>
+      <h3>Skills</h3>
+      <ul>
+        {skills.map((k, i) => (
+          <li key={k.name}>
+            {k.name}{' '}
+            <select value={k.proficiency} onChange={(e) => setSkills(skills.map((x, j) => (j === i ? { ...x, proficiency: e.target.value } : x)))}>
+              {PROF.map((p) => <option key={p}>{p}</option>)}
+            </select>{' '}
+            <button onClick={() => setSkills(skills.filter((_, j) => j !== i))}>Remove</button>
+          </li>
+        ))}
+      </ul>
+      <div className="row">
+        <input placeholder="Add skill" value={skillName} onChange={(e) => setSkillName(e.target.value)} />
+        <button onClick={() => {
+          const n = skillName.trim().toLowerCase();
+          if (n && !skills.some((k) => k.name === n)) setSkills([...skills, { name: n, proficiency: 'working' }]);
+          setSkillName('');
+        }}>Add</button>
+      </div>
+      <button disabled={!name.trim()} onClick={() => void save()}>Save</button>
+    </section>
+  );
+}
+
 export function App() {
   const [tab, setTab] = useState<Tab>('dashboard');
   return (
@@ -237,6 +317,7 @@ export function App() {
       {tab === 'opportunities' && <Opportunities />}
       {tab === 'pipeline' && <Pipeline />}
       {tab === 'profiles' && <Profiles />}
+      {tab === 'me' && <Me />}
     </main>
   );
 }
