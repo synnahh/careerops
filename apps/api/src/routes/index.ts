@@ -5,6 +5,8 @@ import { APPLICATION_STATES, nextStates } from '../applicationState.js';
 import * as s from '../db/schema.js';
 import type { Db } from '../db/types.js';
 import { runDiscovery, SOURCES } from '../discovery.js';
+import type { LlmConfig } from '../drafting.js';
+import { registerOutreachRoutes } from './outreach.js';
 import {
   analyticsSummary,
   createApplication,
@@ -139,13 +141,15 @@ async function activeProfileId(db: Db): Promise<number | null> {
   return p?.id ?? null;
 }
 
-export async function registerRoutes(app: FastifyInstance, db: Db) {
+export async function registerRoutes(app: FastifyInstance, db: Db, llm: LlmConfig) {
   app.setErrorHandler((err, _req, reply) => {
     if (err instanceof HttpError) return reply.status(err.statusCode).send({ error: err.message });
     if (err instanceof z.ZodError) return reply.status(400).send({ error: 'Invalid request', issues: err.issues });
     app.log.error(err);
     return reply.status(500).send({ error: 'Internal error' });
   });
+
+  registerOutreachRoutes(app, db, llm);
 
   // ----- Candidate profile (single-user singleton) -----
   app.get('/profile', async () => {
@@ -322,7 +326,11 @@ export async function registerRoutes(app: FastifyInstance, db: Db) {
   });
   app.patch('/applications/:id', async (req) => {
     const { id: aid } = idParam.parse(req.params);
-    const b = z.object({ notes: z.string().nullish(), priority: z.number().int().nullish(), externalRef: z.string().nullish() }).parse(req.body);
+    const b = z.object({ notes: z.string().nullish(), priority: z.number().int().nullish(), externalRef: z.string().nullish(), resumeVersionId: id.nullish() }).parse(req.body);
+    if (b.resumeVersionId) {
+      const [r] = await db.select().from(s.resumeVersion).where(eq(s.resumeVersion.id, b.resumeVersionId));
+      if (!r) throw new HttpError(404, 'Resume version not found');
+    }
     const [row] = await db.update(s.application).set(b).where(eq(s.application.id, aid)).returning();
     if (!row) throw new HttpError(404, 'Application not found');
     return row;

@@ -39,6 +39,7 @@ export interface Application {
   id: number;
   state: string;
   notes: string | null;
+  resumeVersionId: number | null;
   opportunity: { id: number; title: string; companyName: string; postingUrl: string | null };
 }
 export interface Summary {
@@ -46,6 +47,7 @@ export interface Summary {
   byState: Record<string, number>;
   responseRatePct: number | null;
   interviewRatePct: number | null;
+  byResumeVersion: { resumeVersionId: number; label: string; submitted: number; interviews: number }[];
   bySearchProfile: { searchProfileId: number; name: string; applications: number; submitted: number; interviews: number }[];
 }
 
@@ -56,3 +58,17 @@ export function groupByState(apps: Application[]): Record<string, Application[]>
 }
 
 export const fmtPct = (n: number | null) => (n === null ? '—' : `${n}%`);
+
+export interface Contact {
+  id: number;
+  name: string;
+  companyName: string;
+  handle: string;
+  doNotContact: boolean;
+}
+export interface Message {
+  id: number;
+  body: string;
+  status: 'DRAFT' | 'APPROVED' | 'SENT' | 'DISCARDED';
+  contact: Contact;
+}

@@ -19,3 +19,5 @@ th, td { text-align: left; padding: 6px; border-bottom: 1px solid #8884; }
 .note { opacity: 0.8; }
 .why { padding: 8px; background: #8881; border-radius: 6px; }
 .card textarea { width: 100%; box-sizing: border-box; margin-top: 4px; }
+.wide { width: 100%; box-sizing: border-box; display: block; margin-bottom: 8px; }
+pre { white-space: pre-wrap; font: inherit; }

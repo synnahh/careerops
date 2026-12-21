@@ -6,6 +6,7 @@ const app = (id: number, state: string): Application => ({
   id,
   state,
   notes: null,
+  resumeVersionId: null,
   opportunity: { id, title: 't', companyName: 'c', postingUrl: null },
 });
 

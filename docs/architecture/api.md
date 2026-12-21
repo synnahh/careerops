@@ -9,6 +9,9 @@ Single-user, no auth (see ADR). All bodies validated with zod; errors are `{ err
 | Opportunities | `GET /opportunities` (ranked by active profile; `?q&minScore&status&searchProfileId`), `GET /:id`, `POST /opportunities` (manual), `POST /opportunities/import` |
 | Discovery | `GET /discovery/sources`, `POST /discovery/run {source, query}` |
 | Applications | `GET/POST /applications`, `GET/PATCH /applications/:id`, `POST /:id/transition`, `GET /applications/transitions` |
+| Resumes | `GET/POST /resumes`; attach with `PATCH /applications/:id {resumeVersionId}` |
+| Outreach | `GET/POST /contacts`, `PATCH /contacts/:id`, `GET/POST /outreach`, `PATCH /outreach/:id`, `POST /outreach/:id/{approve,discard,mark-sent}`, `GET /outreach/:id/events` |
+| Drafting | `POST /drafts {kind, applicationId, contactId?}` (returns text, saves nothing) |
 | Analytics | `GET /analytics/summary` |
 
 ## Decisions
@@ -19,3 +22,5 @@ Single-user, no auth (see ADR). All bodies validated with zod; errors are `{ err
 - **Review checkpoint is structural**: `SUBMITTED` is reachable only from `READY_FOR_REVIEW` (state machine). The tool never submits anything externally.
 - **Discovery** is on-demand only. The Remotive adapter hits their public API; their terms ask for attribution and very low request volume, so there is no scheduler. Add sources by implementing `SourceAdapter` in `src/discovery.ts`.
 - **Tests run on real Postgres semantics** via PGlite (partial unique indexes, identity columns) with the actual Drizzle migrations.
+- **Outreach never sends.** No platform integration, so no platform automation terms are engaged. The user sends by hand and marks it sent. Rules: approval required (also a DB check constraint), editing voids approval, one unsent message per contact, 5 sends a day, 14-day per-contact cooldown, do-not-contact flag, event log.
+- **Drafting is optional-LLM.** A template by default; a local Ollama model only if `OLLAMA_MODEL` is set, with template fallback. The job description is passed as untrusted data and the output is only ever text the user edits.

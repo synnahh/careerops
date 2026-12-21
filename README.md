@@ -18,7 +18,9 @@ DISCOVER  →  MATCH  →  APPLY  →  REACH OUT  →  MEASURE
 
 ## 📍 Status
 
-> **MVP built (Phases 1–3 + analytics).** Discovery (Remotive adapter + manual/JSON import), deterministic explainable match scoring, a search-profile switcher, an application pipeline with a state machine and non-skippable review step, and an analytics summary. **Not built:** Outreach (Phase 4, needs platform ToS research first), AI-assisted drafting, auth (single-user by ADR).
+> **Phases 1–5 built.** Discovery, explainable match scoring, application pipeline with a non-skippable review step, resume versions, drafting help, an outreach CRM with an approval queue and rate limits, and analytics. **Not built:** Phase 6 hardening (auth, notifications); single-user by ADR, so run it locally and do not expose it.
+
+Drafting uses a plain template by default. Set `OLLAMA_MODEL` in `apps/api/.env` to rewrite drafts with a local model. CareerOps never sends messages or submits applications.
 
 ## ▶️ Run it
 

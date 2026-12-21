@@ -273,7 +273,16 @@ export async function analyticsSummary(db: Db) {
     })
     .filter((r) => r.applications > 0);
 
+  const resumes = await db.select().from(s.resumeVersion);
+  const byResumeVersion = resumes
+    .map((r) => {
+      const sub = submitted.filter((a) => a.resumeVersionId === r.id);
+      return { resumeVersionId: r.id, label: r.label, submitted: sub.length, interviews: sub.filter((a) => reached(a.id, ['INTERVIEWING'])).length };
+    })
+    .filter((r) => r.submitted > 0);
+
   return {
+    byResumeVersion,
     totals: { applications: apps.length, submitted: submitted.length },
     byState,
     responseRatePct: rate(responded.length, submitted.length),

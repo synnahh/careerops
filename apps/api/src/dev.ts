@@ -12,5 +12,6 @@ await migrate(db, { migrationsFolder: './drizzle' });
 const app = await buildApp(
   { NODE_ENV: 'development', WEB_ORIGIN: process.env.WEB_ORIGIN ?? 'http://localhost:5173' },
   db as unknown as Db,
+  { url: process.env.OLLAMA_URL ?? 'http://127.0.0.1:11434', model: process.env.OLLAMA_MODEL },
 );
 await app.listen({ port: Number(process.env.PORT ?? 3000), host: '127.0.0.1' });

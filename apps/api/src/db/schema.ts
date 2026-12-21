@@ -222,7 +222,7 @@ export const application = pgTable(
       .notNull()
       .references(() => opportunity.id),
     searchProfileId: fk('search_profile_id').references(() => searchProfile.id),
-    resumeVersionId: fk('resume_version_id'), // forward-ref, Phase 3
+    resumeVersionId: fk('resume_version_id').references(() => resumeVersion.id),
     state: applicationState('state').notNull().default('DISCOVERED'),
     priority: bigint('priority', { mode: 'number' }),
     notes: text('notes'),
@@ -250,4 +250,66 @@ export const applicationStateChange = pgTable('application_state_change', {
   changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
   reason: text('reason'),
   actor: actor('actor').notNull(),
+});
+
+// ---------- Resume versions (Phase 3) ----------
+export const resumeVersion = pgTable(
+  'resume_version',
+  {
+    id: id(),
+    label: text('label').notNull(),
+    content: text('content').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('resume_version_label_uq').on(t.label)],
+);
+
+// ---------- Outreach (Phase 4): a CRM with a review queue. Nothing here sends. ----------
+export const outreachStatus = pgEnum('outreach_status', ['DRAFT', 'APPROVED', 'SENT', 'DISCARDED']);
+
+export const contact = pgTable('contact', {
+  id: id(),
+  name: text('name').notNull(),
+  companyName: text('company_name').notNull(),
+  role: text('role'),
+  channel: text('channel').notNull(), // email, linkedin, other
+  handle: text('handle').notNull(),
+  notes: text('notes'),
+  doNotContact: boolean('do_not_contact').notNull().default(false),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [uniqueIndex('contact_channel_handle_uq').on(t.channel, t.handle)]);
+
+export const outreachMessage = pgTable(
+  'outreach_message',
+  {
+    id: id(),
+    contactId: fk('contact_id')
+      .notNull()
+      .references(() => contact.id),
+    applicationId: fk('application_id').references(() => application.id),
+    subject: text('subject'),
+    body: text('body').notNull(),
+    status: outreachStatus('status').notNull().default('DRAFT'),
+    approvedAt: timestamp('approved_at', { withTimezone: true }),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    // Duplicate prevention: one unsent message per contact.
+    uniqueIndex('outreach_one_pending_per_contact')
+      .on(t.contactId)
+      .where(sql`${t.status} IN ('DRAFT','APPROVED')`),
+    check('outreach_sent_needs_approval', sql`${t.status} <> 'SENT' OR (${t.approvedAt} IS NOT NULL AND ${t.sentAt} IS NOT NULL)`),
+  ],
+);
+
+export const outreachEvent = pgTable('outreach_event', {
+  id: id(),
+  messageId: fk('message_id')
+    .notNull()
+    .references(() => outreachMessage.id),
+  event: text('event').notNull(),
+  at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
 });

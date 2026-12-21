@@ -5,6 +5,9 @@ const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(3000),
   DATABASE_URL: z.string().url(),
+  // Optional local drafting model. Unset OLLAMA_MODEL = template drafts only.
+  OLLAMA_URL: z.string().url().default('http://127.0.0.1:11434'),
+  OLLAMA_MODEL: z.string().optional(),
   WEB_ORIGIN: z.string().url().default('http://localhost:5173'),
 });
 

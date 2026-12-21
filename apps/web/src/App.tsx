@@ -1,4 +1,6 @@
-import { Fragment, useCallback, useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
+import { Outreach, Resumes } from './Outreach';
+import { Err, useLoad } from './ui';
 import {
   api,
   fmtPct,
@@ -10,32 +12,13 @@ import {
 } from './api';
 import './styles.css';
 
-type Tab = 'dashboard' | 'opportunities' | 'pipeline' | 'profiles' | 'me';
-const TABS: Tab[] = ['dashboard', 'opportunities', 'pipeline', 'profiles', 'me'];
-
-function useLoad<T>(path: string) {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const reload = useCallback(() => {
-    api<T>(path)
-      .then((d) => {
-        setData(d);
-        setError(null);
-      })
-      .catch((e: Error) => setError(e.message));
-  }, [path]);
-  useEffect(reload, [reload]);
-  return { data, error, reload };
-}
-
-function Err({ msg }: { msg: string | null }) {
-  return msg ? <p className="err">{msg}</p> : null;
-}
+type Tab = 'dashboard' | 'opportunities' | 'pipeline' | 'profiles' | 'outreach' | 'me';
+const TABS: Tab[] = ['dashboard', 'opportunities', 'pipeline', 'profiles', 'outreach', 'me'];
 
 function Dashboard() {
   const { data, error } = useLoad<Summary>('/analytics/summary');
   if (error) return <Err msg={error} />;
-  if (!data) return <p>Loading…</p>;
+  if (!data) return <p>Loadingâ€¦</p>;
   return (
     <section>
       <div className="stats">
@@ -46,6 +29,12 @@ function Dashboard() {
       </div>
       <h3>By state</h3>
       <ul>{Object.entries(data.byState).map(([k, v]) => <li key={k}>{k}: {v}</li>)}</ul>
+      {data.byResumeVersion.length > 0 && (
+        <>
+          <h3>By resume version</h3>
+          <ul>{data.byResumeVersion.map((r) => <li key={r.resumeVersionId}>{r.label}: {r.submitted} submitted, {r.interviews} interview(s)</li>)}</ul>
+        </>
+      )}
       <h3>By search profile</h3>
       {data.bySearchProfile.length === 0 ? <p>No data yet.</p> : (
         <table><thead><tr><th>Profile</th><th>Apps</th><th>Submitted</th><th>Interviews</th></tr></thead>
@@ -105,10 +94,10 @@ function Opportunities() {
           {data?.opportunities.map((o) => (
             <Fragment key={o.id}>
               <tr>
-                <td>{o.match ? o.match.score.toFixed(1) : '—'}</td>
+                <td>{o.match ? o.match.score.toFixed(1) : 'â€”'}</td>
                 <td>{o.postingUrl ? <a href={o.postingUrl} target="_blank" rel="noreferrer">{o.title}</a> : o.title}</td>
                 <td>{o.companyName}</td>
-                <td>{o.workMode ?? o.locationRaw ?? '—'}</td>
+                <td>{o.workMode ?? o.locationRaw ?? 'â€”'}</td>
                 <td>
                   <button onClick={() => setOpen(open === o.id ? null : o.id)}>Why?</button>{' '}
                   <button onClick={() => void run(() => api('/applications', { method: 'POST', body: { opportunityId: o.id } }), 'Added to pipeline')}>Track</button>
@@ -119,10 +108,10 @@ function Opportunities() {
                   {o.match ? (
                     <div className="why">
                       <ul>{Object.entries(o.match.breakdown.dimensions).map(([k, d]) => (
-                        <li key={k}><b>{k}</b> {(d.value * 100).toFixed(0)}% (weight {d.weight}) — {d.reason}</li>
+                        <li key={k}><b>{k}</b> {(d.value * 100).toFixed(0)}% (weight {d.weight}) â€” {d.reason}</li>
                       ))}</ul>
-                      <p>Matched: {o.match.breakdown.matchedTerms.join(', ') || '—'} · Missing: {o.match.breakdown.missingTerms.join(', ') || '—'}</p>
-                      <p>Skills you have: {o.match.breakdown.skills.have.join(', ') || '—'} · Gaps: {o.match.breakdown.skills.gaps.join(', ') || '—'}</p>
+                      <p>Matched: {o.match.breakdown.matchedTerms.join(', ') || 'â€”'} Â· Missing: {o.match.breakdown.missingTerms.join(', ') || 'â€”'}</p>
+                      <p>Skills you have: {o.match.breakdown.skills.have.join(', ') || 'â€”'} Â· Gaps: {o.match.breakdown.skills.gaps.join(', ') || 'â€”'}</p>
                     </div>
                   ) : <p>Activate a search profile to score this.</p>}
                 </td></tr>
@@ -131,7 +120,7 @@ function Opportunities() {
           ))}
         </tbody>
       </table>
-      {data?.opportunities.length === 0 && <p>No opportunities yet — add one or run discovery.</p>}
+      {data?.opportunities.length === 0 && <p>No opportunities yet â€” add one or run discovery.</p>}
     </section>
   );
 }
@@ -140,6 +129,18 @@ function Pipeline() {
   const apps = useLoad<Application[]>('/applications');
   const transitions = useLoad<Record<string, string[]>>('/applications/transitions');
   const [msg, setMsg] = useState<string | null>(null);
+  const resumes = useLoad<{ id: number; label: string }[]>('/resumes');
+  const [draftText, setDraftText] = useState<string | null>(null);
+
+  const makeDraft = async (applicationId: number, kind: string) => {
+    try {
+      const r = await api<{ text: string; warning?: string }>('/drafts', { method: 'POST', body: { applicationId, kind } });
+      setDraftText(r.text);
+      setMsg(r.warning ?? null);
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+  };
 
   const move = async (id: number, to: string) => {
     try {
@@ -173,6 +174,21 @@ function Pipeline() {
                     }
                   }}
                 />
+                <select
+                  value={a.resumeVersionId ?? ''}
+                  onChange={(e) => {
+                    api(`/applications/${a.id}`, { method: 'PATCH', body: { resumeVersionId: e.target.value ? Number(e.target.value) : null } })
+                      .then(apps.reload)
+                      .catch((err: Error) => setMsg(err.message));
+                  }}
+                >
+                  <option value="">No resume</option>
+                  {resumes.data?.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+                </select>
+                <div className="moves">
+                  <button onClick={() => void makeDraft(a.id, 'cover_letter')}>Draft letter</button>
+                  <button onClick={() => void makeDraft(a.id, 'interview_prep')}>Interview prep</button>
+                </div>
                 <div className="moves">
                   {(transitions.data?.[a.state] ?? []).map((to) => (
                     <button key={to} onClick={() => void move(a.id, to)}>{to}</button>
@@ -183,6 +199,13 @@ function Pipeline() {
           </div>
         ))}
       </div>
+      {draftText !== null && (
+        <div>
+          <h3>Draft (copy and edit; not saved)</h3>
+          <textarea rows={10} className="wide" value={draftText} onChange={(e) => setDraftText(e.target.value)} />
+          <button onClick={() => setDraftText(null)}>Close</button>
+        </div>
+      )}
       {apps.data?.length === 0 && <p>No applications yet. Track one from Opportunities.</p>}
     </section>
   );
@@ -260,7 +283,7 @@ function Me() {
     try {
       await api('/profile', { method: 'PUT', body: { displayName: name, experienceLevel: level, locationBase: loc || null } });
       await api('/profile/skills', { method: 'PUT', body: skills });
-      setMsg('Saved � matches rescored');
+      setMsg('Saved — matches rescored');
       reload();
     } catch (e) {
       setMsg((e as Error).message);
@@ -317,7 +340,13 @@ export function App() {
       {tab === 'opportunities' && <Opportunities />}
       {tab === 'pipeline' && <Pipeline />}
       {tab === 'profiles' && <Profiles />}
-      {tab === 'me' && <Me />}
+      {tab === 'outreach' && <Outreach />}
+      {tab === 'me' && (
+        <>
+          <Me />
+          <Resumes />
+        </>
+      )}
     </main>
   );
 }
