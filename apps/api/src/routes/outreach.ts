@@ -5,6 +5,7 @@ import * as s from '../db/schema.js';
 import type { Db } from '../db/types.js';
 import { draft, type LlmConfig } from '../drafting.js';
 import { actOnMessage, createDraft, editMessage } from '../outreach.js';
+import { outreachQuota } from '../insights.js';
 import { HttpError } from '../services.js';
 
 const id = z.coerce.number().int().positive();
@@ -42,6 +43,7 @@ export function registerOutreachRoutes(app: FastifyInstance, db: Db, llm: LlmCon
       .orderBy(desc(s.outreachMessage.id));
     return rows.map((r) => ({ ...r.message, contact: r.contact }));
   });
+  app.get('/outreach/quota', async () => outreachQuota(db));
   app.post('/outreach', async (req, reply) => {
     const b = z
       .object({ contactId: id, applicationId: id.nullish(), subject: z.string().nullish(), body: z.string().min(1) })

@@ -1,4 +1,4 @@
-import { desc, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { APPLICATION_STATES, nextStates } from '../applicationState.js';
@@ -6,6 +6,7 @@ import * as s from '../db/schema.js';
 import type { Db } from '../db/types.js';
 import { runDiscovery, SOURCES } from '../discovery.js';
 import type { LlmConfig } from '../drafting.js';
+import { applicationsDetailed, dashboard } from '../insights.js';
 import { registerOutreachRoutes } from './outreach.js';
 import {
   analyticsSummary,
@@ -14,6 +15,7 @@ import {
   normaliseSkill,
   opportunitiesWithMatches,
   rescore,
+  scoreAll,
   transitionApplication,
   upsertOpportunity,
 } from '../services.js';
@@ -145,11 +147,18 @@ export async function registerRoutes(app: FastifyInstance, db: Db, llm: LlmConfi
   app.setErrorHandler((err, _req, reply) => {
     if (err instanceof HttpError) return reply.status(err.statusCode).send({ error: err.message });
     if (err instanceof z.ZodError) return reply.status(400).send({ error: 'Invalid request', issues: err.issues });
+    const e = err as { statusCode?: number; code?: string; message: string };
+    // Client errors Fastify raises itself, such as malformed JSON.
+    if (e.statusCode && e.statusCode < 500) return reply.status(e.statusCode).send({ error: e.message });
+    if (e.code === '23505') return reply.status(409).send({ error: 'That name is already in use' });
+    if (e.code === '23514') return reply.status(400).send({ error: 'Those values are not valid together' });
     app.log.error(err);
     return reply.status(500).send({ error: 'Internal error' });
   });
 
   registerOutreachRoutes(app, db, llm);
+
+  app.get('/dashboard', async () => dashboard(db));
 
   // ----- Candidate profile (single-user singleton) -----
   app.get('/profile', async () => {
@@ -216,6 +225,30 @@ export async function registerRoutes(app: FastifyInstance, db: Db, llm: LlmConfi
     const pid = await writeSearchProfile(db, null, searchProfileBody.parse(req.body));
     return reply.status(201).send(await getSearchProfile(db, pid));
   });
+  // Try settings without saving: powers live re-ranking while tuning weights.
+  app.post('/search-profiles/preview', async (req) => {
+    const b = searchProfileBody.partial({ name: true }).parse(req.body);
+    const scored = await scoreAll(db, {
+      includeTerms: b.includeTerms,
+      excludeTerms: b.excludeTerms,
+      regions: b.regions,
+      workModes: b.workModes,
+      salaryFloor: b.salaryFloor ?? null,
+      experienceLevelTarget: b.experienceLevelTarget ?? null,
+      weights: b.weights,
+    });
+    const kept = scored.filter((r) => !r.result.excluded).sort((x, y) => y.result.score - x.result.score);
+    return {
+      total: scored.length,
+      excluded: scored.length - kept.length,
+      top: kept.slice(0, 10).map((r) => ({
+        id: r.opportunity.id,
+        title: r.opportunity.title,
+        companyName: r.opportunity.companyName,
+        score: r.result.score,
+      })),
+    };
+  });
   app.get('/search-profiles/:id', async (req) => getSearchProfile(db, idParam.parse(req.params).id));
   app.put('/search-profiles/:id', async (req) => {
     const { id: pid } = idParam.parse(req.params);
@@ -245,27 +278,39 @@ export async function registerRoutes(app: FastifyInstance, db: Db, llm: LlmConfi
     searchProfileId: id.optional(),
     minScore: z.coerce.number().min(0).max(100).optional(),
     q: z.string().optional(),
-    status: z.enum(['ACTIVE', 'EXPIRED', 'CLOSED', 'REMOVED']).optional(),
+    status: z.enum(['ACTIVE', 'EXPIRED', 'CLOSED', 'REMOVED']).default('ACTIVE'),
+    includeExcluded: z.enum(['true', 'false']).default('false'),
   });
   app.get('/opportunities', async (req) => {
     const q = listQuery.parse(req.query);
     const pid = q.searchProfileId ?? (await activeProfileId(db));
     let rows = await opportunitiesWithMatches(db, pid);
-    if (q.status) rows = rows.filter((r) => r.status === q.status);
+    rows = rows.filter((r) => r.status === q.status);
     if (q.q) {
       const needle = q.q.toLowerCase();
       rows = rows.filter((r) => `${r.title} ${r.companyName}`.toLowerCase().includes(needle));
     }
     if (q.minScore !== undefined) rows = rows.filter((r) => (r.match?.score ?? 0) >= q.minScore!);
     // Excluded matches are hidden from the ranked view but remain queryable by id.
-    rows = rows.filter((r) => !(r.match?.breakdown as { excluded?: boolean } | undefined)?.excluded);
+    if (q.includeExcluded === 'false') rows = rows.filter((r) => !(r.match?.breakdown as { excluded?: boolean } | undefined)?.excluded);
     rows.sort((a, b) => (b.match?.score ?? -1) - (a.match?.score ?? -1));
-    return { searchProfileId: pid, opportunities: rows.map((o) => ({ ...o, rawPayload: undefined })) };
+    const apps = await db.select().from(s.application).orderBy(s.application.id);
+    return { searchProfileId: pid, opportunities: rows.map((o) => {
+      const mine = apps.filter((a) => a.opportunityId === o.id).at(-1);
+      return { ...o, rawPayload: undefined, application: mine ? { id: mine.id, state: mine.state } : null };
+    }) };
   });
   app.get('/opportunities/:id', async (req) => {
     const { id: oid } = idParam.parse(req.params);
     const pid = await activeProfileId(db);
     const [row] = await opportunitiesWithMatches(db, pid, [oid]);
+    if (!row) throw new HttpError(404, 'Opportunity not found');
+    return row;
+  });
+  app.patch('/opportunities/:id', async (req) => {
+    const { id: oid } = idParam.parse(req.params);
+    const b = z.object({ status: z.enum(['ACTIVE', 'EXPIRED', 'CLOSED', 'REMOVED']) }).parse(req.body);
+    const [row] = await db.update(s.opportunity).set(b).where(eq(s.opportunity.id, oid)).returning({ id: s.opportunity.id, status: s.opportunity.status });
     if (!row) throw new HttpError(404, 'Opportunity not found');
     return row;
   });
@@ -299,16 +344,8 @@ export async function registerRoutes(app: FastifyInstance, db: Db, llm: LlmConfi
   app.get('/applications/transitions', async () => Object.fromEntries(APPLICATION_STATES.map((st) => [st, nextStates(st)])));
   app.get('/applications', async (req) => {
     const q = z.object({ state: z.enum(APPLICATION_STATES).optional() }).parse(req.query);
-    const rows = await db
-      .select({ application: s.application, opportunity: s.opportunity })
-      .from(s.application)
-      .innerJoin(s.opportunity, eq(s.opportunity.id, s.application.opportunityId))
-      .where(q.state ? eq(s.application.state, q.state) : undefined)
-      .orderBy(desc(s.application.updatedAt));
-    return rows.map(({ application, opportunity }) => ({
-      ...application,
-      opportunity: { id: opportunity.id, title: opportunity.title, companyName: opportunity.companyName, postingUrl: opportunity.postingUrl },
-    }));
+    const rows = await applicationsDetailed(db);
+    return q.state ? rows.filter((r) => r.state === q.state) : rows;
   });
   app.post('/applications', async (req, reply) => {
     const b = z

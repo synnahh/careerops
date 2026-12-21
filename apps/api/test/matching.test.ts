@@ -36,7 +36,7 @@ describe('scoreOpportunity', () => {
     expect(r.missingTerms).toEqual(['golang']);
     expect(r.dimensions.keywords!.value).toBeCloseTo(0.75);
     expect(r.score).toBeCloseTo(95, 0);
-    expect(r.dimensions.location!.reason).toMatch(/target region/);
+    expect(r.dimensions.location!.reason).toMatch(/your places/);
   });
 
   it('zeroes an excluded posting and says why', () => {

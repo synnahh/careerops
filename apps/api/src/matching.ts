@@ -38,6 +38,13 @@ export interface MatchResult {
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const has = (haystack: string, needle: string) => haystack.includes(needle.trim().toLowerCase());
 
+// Whole-term match, so "java" does not hit "javascript" and "go" does not hit "google".
+// A trailing plural "s" is allowed; "c++" and "c#" work because + and # count as term characters.
+export function mentions(lowercaseText: string, term: string): boolean {
+  const t = term.trim().toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return t !== '' && new RegExp(`(?<![a-z0-9+#])${t}s?(?![a-z0-9+#])`).test(lowercaseText);
+}
+
 export function scoreOpportunity(
   opp: MatchOpportunity,
   profile: MatchProfile,
@@ -48,15 +55,15 @@ export function scoreOpportunity(
   const dims: MatchResult['dimensions'] = {};
 
   // Keywords
-  const matchedTerms = profile.includeTerms.filter((t) => has(text, t.term)).map((t) => t.term);
-  const missingTerms = profile.includeTerms.filter((t) => !has(text, t.term)).map((t) => t.term);
+  const matchedTerms = profile.includeTerms.filter((t) => mentions(text, t.term)).map((t) => t.term);
+  const missingTerms = profile.includeTerms.filter((t) => !mentions(text, t.term)).map((t) => t.term);
   const totalW = profile.includeTerms.reduce((s, t) => s + t.weight, 0);
-  const hitW = profile.includeTerms.filter((t) => has(text, t.term)).reduce((s, t) => s + t.weight, 0);
-  const excludedBy = profile.excludeTerms.filter((t) => has(text, t));
+  const hitW = profile.includeTerms.filter((t) => mentions(text, t.term)).reduce((s, t) => s + t.weight, 0);
+  const excludedBy = profile.excludeTerms.filter((t) => mentions(text, t));
   dims.keywords = {
     value: totalW === 0 ? 1 : clamp(hitW / totalW),
     weight: profile.weights.keywords,
-    reason: totalW === 0 ? 'No include terms configured' : `Matched ${matchedTerms.length}/${profile.includeTerms.length} terms`,
+    reason: totalW === 0 ? 'No terms set' : `Mentions ${matchedTerms.length} of your ${profile.includeTerms.length} terms`,
   };
 
   // Location / work mode
@@ -66,39 +73,39 @@ export function scoreOpportunity(
   let locReason: string;
   if (!modeOk) {
     locValue = 0;
-    locReason = `Work mode ${opp.workMode} not wanted`;
+    locReason = `You didn't choose ${opp.workMode} work`;
   } else if (opp.workMode === 'remote' || profile.regions.length === 0) {
     locValue = 1;
-    locReason = opp.workMode === 'remote' ? 'Remote' : 'No regions configured';
+    locReason = opp.workMode === 'remote' ? 'Remote' : 'No places set';
   } else if (loc.trim() === '') {
     locValue = 0.5;
     locReason = 'Location unknown';
   } else if (profile.regions.some((r) => has(loc, r))) {
     locValue = 1;
-    locReason = 'In a target region';
+    locReason = 'In one of your places';
   } else {
     locValue = 0;
-    locReason = 'Outside target regions';
+    locReason = 'Outside your places';
   }
   dims.location = { value: locValue, weight: profile.weights.location, reason: locReason };
 
   // Salary
   const top = opp.salaryMax ?? opp.salaryMin;
   if (profile.salaryFloor === null) {
-    dims.salary = { value: 1, weight: profile.weights.salary, reason: 'No salary floor set' };
+    dims.salary = { value: 1, weight: profile.weights.salary, reason: 'No minimum set' };
   } else if (top === null) {
-    dims.salary = { value: 0.5, weight: profile.weights.salary, reason: 'Salary not disclosed' };
+    dims.salary = { value: 0.5, weight: profile.weights.salary, reason: 'Pay not stated' };
   } else {
     dims.salary = {
       value: clamp(top / profile.salaryFloor),
       weight: profile.weights.salary,
-      reason: top >= profile.salaryFloor ? 'Meets floor' : `Top of range ${top} below floor ${profile.salaryFloor}`,
+      reason: top >= profile.salaryFloor ? 'Meets your minimum' : 'Tops out below your minimum',
     };
   }
 
   // Experience
   if (profile.experienceLevelTarget === null) {
-    dims.experience = { value: 1, weight: profile.weights.experience, reason: 'No target level' };
+    dims.experience = { value: 1, weight: profile.weights.experience, reason: 'Any level' };
   } else if (opp.experienceLevel === null) {
     dims.experience = { value: 0.5, weight: profile.weights.experience, reason: 'Level not stated' };
   } else {
@@ -106,7 +113,7 @@ export function scoreOpportunity(
     dims.experience = {
       value: d === 0 ? 1 : d === 1 ? 0.5 : 0,
       weight: profile.weights.experience,
-      reason: d === 0 ? 'Level matches' : `${d} level(s) from target`,
+      reason: d === 0 ? 'Matches your level' : `${d} ${d === 1 ? 'level' : 'levels'} away from yours`,
     };
   }
 
@@ -115,7 +122,7 @@ export function scoreOpportunity(
   dims.recency = {
     value: days <= 7 ? 1 : clamp(1 - (days - 7) / 53),
     weight: profile.weights.recency,
-    reason: `${Math.floor(days)} day(s) old`,
+    reason: days < 1 ? 'Posted today' : `${Math.floor(days)} ${Math.floor(days) === 1 ? 'day' : 'days'} old`,
   };
 
   const wSum = Object.values(dims).reduce((s, d) => s + d.weight, 0);
@@ -123,7 +130,7 @@ export function scoreOpportunity(
   const excluded = excludedBy.length > 0;
 
   // Skill gap: catalogue skills the posting mentions, split by whether Rob has them.
-  const mentioned = skills.catalogue.filter((s) => has(text, s));
+  const mentioned = skills.catalogue.filter((s) => mentions(text, s));
   const haveSet = new Set(skills.have.map((s) => s.toLowerCase()));
 
   return {

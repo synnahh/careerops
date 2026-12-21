@@ -4,23 +4,26 @@ Single-user, no auth (see ADR). All bodies validated with zod; errors are `{ err
 
 | Area | Endpoints |
 |---|---|
+| App | `GET /meta` (`{mode, draftingModel}`), `GET /dashboard` (everything the dashboard shows, in one read) |
 | Candidate | `GET/PUT /profile`, `PUT /profile/skills` (replaces set) |
-| Search profiles | `GET/POST /search-profiles`, `GET/PUT/DELETE /search-profiles/:id` (delete = archive), `POST /:id/activate`, `POST /:id/rescore` |
-| Opportunities | `GET /opportunities` (ranked by active profile; `?q&minScore&status&searchProfileId`), `GET /:id`, `POST /opportunities` (manual), `POST /opportunities/import` |
+| Search profiles | `GET/POST /search-profiles`, `GET/PUT/DELETE /search-profiles/:id` (delete = archive), `POST /:id/activate`, `POST /:id/rescore`, `POST /search-profiles/preview` (ranks with unsaved settings, saves nothing) |
+| Opportunities | `GET /opportunities` (active postings ranked by active profile; `?q&minScore&status&searchProfileId&includeExcluded`), `GET /:id`, `PATCH /:id` (status, e.g. dismiss), `POST /opportunities` (manual), `POST /opportunities/import` |
 | Discovery | `GET /discovery/sources`, `POST /discovery/run {source, query}` |
 | Applications | `GET/POST /applications`, `GET/PATCH /applications/:id`, `POST /:id/transition`, `GET /applications/transitions` |
 | Resumes | `GET/POST /resumes`; attach with `PATCH /applications/:id {resumeVersionId}` |
-| Outreach | `GET/POST /contacts`, `PATCH /contacts/:id`, `GET/POST /outreach`, `PATCH /outreach/:id`, `POST /outreach/:id/{approve,discard,mark-sent}`, `GET /outreach/:id/events` |
+| Outreach | `GET/POST /contacts`, `PATCH /contacts/:id`, `GET/POST /outreach`, `PATCH /outreach/:id`, `POST /outreach/:id/{approve,discard,mark-sent}`, `GET /outreach/:id/events`, `GET /outreach/quota` |
 | Drafting | `POST /drafts {kind, applicationId, contactId?}` (returns text, saves nothing) |
 | Analytics | `GET /analytics/summary` |
 
 ## Decisions
 
 - **Scoring is deterministic** (`src/matching.ts`): five dimensions (keywords, location, salary, experience, recency) weighted by the search profile; every dimension returns a human-readable reason. Excluded terms zero the score and hide the posting from the ranked list. Unknown salary/location/level is neutral (0.5), not a penalty. Skill gaps come from the skill catalogue found in the posting vs. the candidate's skills. No LLM: nothing here needed one.
+- **Terms match whole words** (`mentions()` in `src/matching.ts`), so "java" does not match "javascript".
 - **Matches are persisted** in `opportunity_match` and recomputed on activate, profile edit, skill change, and every import/discovery run.
 - **Import dedups** on `(source, source_job_id)`; material changes write an `opportunity_snapshot`; unchanged re-sightings only bump `last_seen_at`.
 - **Review checkpoint is structural**: `SUBMITTED` is reachable only from `READY_FOR_REVIEW` (state machine). The tool never submits anything externally.
 - **Discovery** is on-demand only. The Remotive adapter hits their public API; their terms ask for attribution and very low request volume, so there is no scheduler. Add sources by implementing `SourceAdapter` in `src/discovery.ts`.
+- **Local mode is Postgres in-process.** `npm run dev:local` saves PGlite files to `apps/api/.data` (`DATA_DIR` overrides); `npm run demo` is in-memory with invented data. Both run the real migrations.
 - **Tests run on real Postgres semantics** via PGlite (partial unique indexes, identity columns) with the actual Drizzle migrations.
 - **Outreach never sends.** No platform integration, so no platform automation terms are engaged. The user sends by hand and marks it sent. Rules: approval required (also a DB check constraint), editing voids approval, one unsent message per contact, 5 sends a day, 14-day per-contact cooldown, do-not-contact flag, event log.
 - **Drafting is optional-LLM.** A template by default; a local Ollama model only if `OLLAMA_MODEL` is set, with template fallback. The job description is passed as untrusted data and the output is only ever text the user edits.

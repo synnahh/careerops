@@ -5,7 +5,9 @@ import type { Db } from './db/types.js';
 import type { LlmConfig } from './drafting.js';
 import { registerRoutes } from './routes/index.js';
 
-export async function buildApp(config: Pick<Config, 'WEB_ORIGIN' | 'NODE_ENV'>, db?: Db, llm: LlmConfig = { url: 'http://127.0.0.1:11434' }) {
+export type StorageMode = 'postgres' | 'local' | 'demo';
+
+export async function buildApp(config: Pick<Config, 'WEB_ORIGIN' | 'NODE_ENV'>, db?: Db, llm: LlmConfig = { url: 'http://127.0.0.1:11434' }, mode: StorageMode = 'postgres') {
   const app = Fastify({
     logger: {
       level: config.NODE_ENV === 'test' ? 'silent' : 'info',
@@ -19,6 +21,7 @@ export async function buildApp(config: Pick<Config, 'WEB_ORIGIN' | 'NODE_ENV'>, 
   });
 
   app.get('/health', async () => ({ status: 'ok' }));
+  app.get('/meta', async () => ({ mode, draftingModel: llm.model ?? null }));
   if (db) await registerRoutes(app, db, llm);
 
   return app;

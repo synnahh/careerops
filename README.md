@@ -4,7 +4,7 @@
 
 **Career discovery, applications, outreach and analytics — in one platform.**
 
-![Status](https://img.shields.io/badge/status-Phase%200%20Foundations-orange)
+![Status](https://img.shields.io/badge/status-Phases%201--5%20built-0b7d5c)
 ![Structure](https://img.shields.io/badge/structure-flat-8A2BE2)
 ![Portfolio](https://img.shields.io/badge/type-flagship%20portfolio-0A66C2)
 
@@ -25,13 +25,27 @@ Drafting uses a plain template by default. Set `OLLAMA_MODEL` in `apps/api/.env`
 ## ▶️ Run it
 
 ```bash
-# API with in-memory Postgres (no setup, data resets on restart)
-cd apps/api && npm install && npm run dev:local
-# Web
+# API: pick one
+cd apps/api && npm install
+npm run demo        # fictional data, resets on every start
+npm run dev:local   # your data, saved to apps/api/.data (no database to set up)
+
+# Web, in a second terminal
 cd apps/web && npm install && npm run dev
 ```
 
-For persistence: set `DATABASE_URL` in `apps/api/.env`, `npm run db:migrate`, then `npm run dev`.
+Then open http://localhost:5173.
+
+To use Supabase or another Postgres instead: set `DATABASE_URL` in `apps/api/.env`, run `npm run db:migrate`, then `npm run dev`.
+
+## ✨ What's in the app
+
+- **Dashboard:** what needs you today, where applications go, weekly pace, skills employers ask for, and which resume or search gets interviews.
+- **Opportunities:** ranked postings with the reason for every score.
+- **Pipeline:** drag a card between stages. Only allowed moves accept a drop, and closing asks first.
+- **Searches:** change keywords or weights and watch the ranking update before you save.
+- **Outreach:** approve, send yourself, mark as sent.
+- **Everywhere:** Ctrl+K search, light and dark themes, phone and tablet layouts.
 
 ## 🗂️ Structure
 
@@ -39,7 +53,7 @@ For persistence: set `DATABASE_URL` in `apps/api/.env`, `npm run db:migrate`, th
 CareerOps/
 ├── apps/
 │   ├── api/              🔌 Fastify + Drizzle: profiles, search profiles, opportunities, discovery, matching, applications, analytics
-│   └── web/              🖥️ React + Vite: dashboard, opportunities, pipeline, search profiles, candidate profile + skills
+│   └── web/              🖥️ React + Vite: dashboard, opportunities, pipeline, searches, outreach, profile
 ├── docs/
 │   ├── architecture/     🏛️ data model decisions, ADRs
 │   └── security/         🔐 secrets handling
@@ -48,7 +62,7 @@ CareerOps/
 
 ## 🛠️ How it's built
 
-- **Rob owns every decision.** Implementation was handed to Claude on 2026-11-05 and the MVP built 2026-12-19; design choices are recorded in `docs/architecture/`.
+- **Rob owns every decision.** Implementation was handed to Claude on 2026-11-05 and the MVP built 2026-12-19 and the interface redesigned 2026-12-21; design choices are recorded in `docs/architecture/`.
 
 ## 📚 Reference
 

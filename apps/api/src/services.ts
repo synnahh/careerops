@@ -41,9 +41,8 @@ export async function loadMatchProfile(db: Db, id: number): Promise<MatchProfile
   };
 }
 
-// Recompute and persist matches for every ACTIVE opportunity against one profile.
-export async function rescore(db: Db, searchProfileId: number): Promise<number> {
-  const profile = await loadMatchProfile(db, searchProfileId);
+// Score every ACTIVE opportunity against a profile, without saving anything.
+export async function scoreAll(db: Db, profile: MatchProfile) {
   const opps = await db.select().from(s.opportunity).where(eq(s.opportunity.status, 'ACTIVE'));
   const catalogue = (await db.select().from(s.skill).where(isNull(s.skill.archivedAt))).map((k) => k.name);
   const have = (
@@ -52,9 +51,9 @@ export async function rescore(db: Db, searchProfileId: number): Promise<number> 
       .from(s.candidateSkill)
       .innerJoin(s.skill, eq(s.skill.id, s.candidateSkill.skillId))
   ).map((r) => r.name);
-
-  const rows = opps.map((o) => {
-    const r = scoreOpportunity(
+  return opps.map((o) => ({
+    opportunity: o,
+    result: scoreOpportunity(
       {
         title: o.title,
         descriptionText: o.descriptionText,
@@ -68,15 +67,19 @@ export async function rescore(db: Db, searchProfileId: number): Promise<number> 
       },
       profile,
       { have, catalogue },
-    );
-    return {
-      opportunityId: o.id,
-      searchProfileId,
-      score: String(r.score),
-      scoreBreakdown: r,
-      computedAt: new Date(),
-    };
-  });
+    ),
+  }));
+}
+
+// Recompute and persist matches for every ACTIVE opportunity against one profile.
+export async function rescore(db: Db, searchProfileId: number): Promise<number> {
+  const rows = (await scoreAll(db, await loadMatchProfile(db, searchProfileId))).map(({ opportunity, result }) => ({
+    opportunityId: opportunity.id,
+    searchProfileId,
+    score: String(result.score),
+    scoreBreakdown: result,
+    computedAt: new Date(),
+  }));
   if (rows.length === 0) return 0;
   await db
     .insert(s.opportunityMatch)
