@@ -12,10 +12,9 @@ CareerOps is single-user with no login (ADR, Phase 0). The API holds a job searc
 | A stored link runs script when opened | API accepts only `http`/`https` posting links; the web also checks with `safeUrl` before rendering. | `src/limits.ts`, `apps/web/src/lib/format.ts` |
 | A job board sends hostile or broken data | Each job is validated, oversized fields are cut, unsafe links dropped, bad items skipped; requests time out after 20 s. | `src/discovery.ts` |
 | A job description tells the drafting model what to do (prompt injection) | The description is marked as untrusted data in the prompt, and output is only text for the user to edit. Nothing is sent automatically. | `src/drafting.ts` |
-| Data loss | Profile page downloads a full JSON backup (`GET /export`), read in one repeatable-read transaction so related rows agree. Local data lives in `apps/api/.data`; copy that folder while the API is stopped for a byte-exact backup. | `src/export.ts` |
+| Data loss | Profile page downloads a full JSON backup (`GET /export`), read in one repeatable-read transaction so related rows agree, and restores one (`POST /import`) only into an empty database, so a restore can never overwrite data. Local data lives in `apps/api/.data`; copy that folder while the API is stopped for a byte-exact backup. | `src/backup.ts` |
 
 ## Not covered
 
 - **Exposing the API beyond this computer.** Set `HOST=0.0.0.0` only behind a proxy that authenticates. There is no login in the app itself (Phase 6).
 - **Other programs running as the same user** can read `apps/api/.data` and call the API. A local app can't defend against that.
-- **Restoring from a backup** is manual for now (see `TECHNICAL_DEBT.md`).

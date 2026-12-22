@@ -16,23 +16,22 @@ A working single-user app for running a job search: find and score postings, mov
 | Drafting: template, or local Ollama | Template done; Ollama path tested with a fake model only | API tests |
 | Dashboard and analytics | Done | API tests, browser |
 | Local security: CSRF, DNS rebinding, localhost only | Done | API tests, browser attack check |
-| Backup | Export done, restore manual | API tests, browser |
+| Backup and restore | Done. Restore only into an empty database, all or nothing | API round-trip tests; browser checks of download and of refusals |
 | Saved local mode | Done | Restart test, including a hard kill |
 | Supabase / hosted Postgres | Code path exists, untested since the drizzle 0.45 upgrade | — |
 | Login | Not built (by design so far) | — |
 
-Checks on the last commit: API 50 tests, web 8 tests, lint, types and build all pass. Production `npm audit`: 0 in both apps.
+Checks on the last commit: API 56 tests, web 8 tests, lint, types and build all pass. Production `npm audit`: 0 in both apps.
 
 ## Roadmap
 
 Ordered by value. "Next" is what makes the biggest difference now.
 
-1. **Next: restore from backup.** Completes the data-safety story ([TECHNICAL_DEBT.md](TECHNICAL_DEBT.md) #2).
-2. **Upgrade Vite and Vitest together.** Clears the remaining dev-tool advisories (#3).
-3. **Supabase smoke test.** Needs a Supabase project and `DATABASE_URL` from Rob (#4).
-4. **Real Ollama drafting check.** Needs Ollama running with a model (#7).
-5. **Phase 6: login,** only if CareerOps will ever be hosted.
-6. **More job sources,** each behind the `SourceAdapter` interface, respecting each site's terms.
+1. **Next: upgrade Vite and Vitest together.** Clears the remaining dev-tool advisories ([TECHNICAL_DEBT.md](TECHNICAL_DEBT.md) #2).
+2. **Supabase smoke test.** Needs a Supabase project and `DATABASE_URL` from Rob (#3).
+3. **Real Ollama drafting check.** Needs Ollama running with a model (#6).
+4. **Phase 6: login,** only if CareerOps will ever be hosted.
+5. **More job sources,** each behind the `SourceAdapter` interface, respecting each site's terms.
 
 ## Related docs
 

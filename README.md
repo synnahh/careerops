@@ -45,7 +45,7 @@ To use Supabase or another Postgres instead: set `DATABASE_URL` in `apps/api/.en
 - **Pipeline:** drag a card between stages. Only allowed moves accept a drop, and closing asks first.
 - **Searches:** change keywords or weights and watch the ranking update before you save.
 - **Outreach:** approve, send yourself, mark as sent.
-- **Profile:** your skills, resume versions, and a one-click backup of all your data.
+- **Profile:** your skills, resume versions, and one-click backup and restore of all your data.
 - **Everywhere:** Ctrl+K search, light and dark themes, phone and tablet layouts.
 
 ## 🗂️ Structure

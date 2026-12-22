@@ -19,10 +19,10 @@ Newest first. Dates are when the work was committed.
 
 **Added**
 - Second-opinion review by Codex; its accepted findings are fixed (missing-Origin backstop, `ALLOWED_HOSTS` with ports, consistent export snapshot).
-- Profile → Your data → Download a backup (`GET /export`, every table as JSON).
+- Profile → Your data → Download a backup (`GET /export`, every table as JSON) and Restore a backup (`POST /import`). Restore only runs into an empty database, keeps ids, and rolls back completely if any row is bad.
 - Opportunities → Show dismissed, with Restore.
 
-**Tests:** API 34 → 50, all passing. Web 8, all passing.
+**Tests:** API 34 → 56, all passing. Web 8, all passing.
 
 ## 2026-12-21: interface redesign (`52b1993`)
 Dashboard, drag-and-drop pipeline, live search ranking, Ctrl+K, light and dark themes, phone and tablet layouts. `npm run demo` (invented data) and persistent `npm run dev:local`. Whole-word term matching.

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 // Size caps for everything the API accepts. Generous for real use, small enough that one
-// request cannot balloon memory (see the zod collection advisory in TECHNICAL_DEBT.md).
+// request cannot balloon memory or fill the database with junk.
 export const short = z.string().trim().min(1).max(200);
 export const optionalShort = z.string().trim().max(200).nullish();
 export const note = z.string().max(10_000).nullish();

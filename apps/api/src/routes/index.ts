@@ -6,7 +6,7 @@ import * as s from '../db/schema.js';
 import type { Db } from '../db/types.js';
 import { runDiscovery, SOURCES } from '../discovery.js';
 import type { LlmConfig } from '../drafting.js';
-import { exportAll } from '../export.js';
+import { exportAll, restoreAll } from '../backup.js';
 import { applicationsDetailed, dashboard } from '../insights.js';
 import { isoDate, list, longText, note, optionalShort, short, webUrl } from '../limits.js';
 import { registerOutreachRoutes } from './outreach.js';
@@ -184,6 +184,13 @@ export async function registerRoutes(app: FastifyInstance, db: Db, llm: LlmConfi
     const data = await exportAll(db);
     const day = data.exportedAt.slice(0, 10);
     return reply.header('Content-Disposition', `attachment; filename="careerops-backup-${day}.json"`).header('Cache-Control', 'no-store').send(data);
+  });
+  // Restore a backup into an empty database. Backups can be large, so this route alone takes up to 50 MB.
+  app.post('/import', { bodyLimit: 50 * 1024 * 1024 }, async (req) => {
+    const restored = await restoreAll(db, req.body);
+    const pid = await activeProfileId(db);
+    if (pid) await rescore(db, pid);
+    return { restored };
   });
 
   // ----- Candidate profile (single-user singleton) -----

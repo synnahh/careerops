@@ -1,5 +1,5 @@
-import { Download, Plus, X } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { Download, Plus, Upload, X } from 'lucide-react';
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Field, Loading, Modal, Segmented, useAction } from '../components/ui';
 import { API_URL, send, useLoad } from '../lib/api';
 import { capital, plural, shortDate } from '../lib/format';
@@ -123,11 +123,32 @@ function Resumes() {
 }
 
 function Backup() {
+  const { run, busy } = useAction();
+  const file = useRef<HTMLInputElement>(null);
+  const restore = async (e: ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0];
+    e.target.value = ''; // so picking the same file again still fires
+    if (!picked) return;
+    await run(async () => {
+      let body: unknown;
+      try {
+        body = JSON.parse(await picked.text());
+      } catch {
+        throw new Error("That file isn't a CareerOps backup.");
+      }
+      await send('POST', '/import', body);
+    }, 'Backup restored');
+  };
   return (
     <section className="panel">
       <h2>Your data</h2>
       <p className="sub">Everything stays on this computer. Download a copy now and then, so a lost or broken folder can't take your history with it.</p>
-      <div className="actions inline"><a className="btn" href={`${API_URL}/export`} download><Download size={16} aria-hidden="true" />Download a backup</a></div>
+      <div className="actions inline">
+        <a className="btn" href={`${API_URL}/export`} download><Download size={16} aria-hidden="true" />Download a backup</a>
+        <button type="button" disabled={busy} onClick={() => file.current?.click()}><Upload size={16} aria-hidden="true" />{busy ? 'Restoring…' : 'Restore a backup'}</button>
+        <input ref={file} type="file" accept="application/json,.json" hidden onChange={restore} />
+      </div>
+      <p className="sub">Restore only works into an empty CareerOps, so it can never overwrite what you have.</p>
     </section>
   );
 }

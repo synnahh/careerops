@@ -4,7 +4,7 @@ Single-user, no auth (see ADR). Listens on 127.0.0.1; writes from other websites
 
 | Area | Endpoints |
 |---|---|
-| App | `GET /meta` (`{mode, draftingModel}`), `GET /dashboard` (everything the dashboard shows, in one read), `GET /export` (backup of every table, as a JSON download) |
+| App | `GET /meta` (`{mode, draftingModel}`), `GET /dashboard` (everything the dashboard shows, in one read), `GET /export` (backup of every table, as a JSON download), `POST /import` (restore a backup into an empty database; 409 if any data exists, 50 MB limit) |
 | Candidate | `GET/PUT /profile`, `PUT /profile/skills` (replaces set) |
 | Search profiles | `GET/POST /search-profiles`, `GET/PUT/DELETE /search-profiles/:id` (delete = archive), `POST /:id/activate`, `POST /:id/rescore`, `POST /search-profiles/preview` (ranks with unsaved settings, saves nothing) |
 | Opportunities | `GET /opportunities` (active postings ranked by active profile; `?q&minScore&status&searchProfileId&includeExcluded`), `GET /:id`, `PATCH /:id` (status: `REMOVED` dismisses, `ACTIVE` restores), `POST /opportunities` (manual), `POST /opportunities/import` |
