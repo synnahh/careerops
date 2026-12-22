@@ -21,17 +21,18 @@ A working single-user app for running a job search: find and score postings, mov
 | Supabase / hosted Postgres | Code path exists, untested since the drizzle 0.45 upgrade | — |
 | Login | Not built (by design so far) | — |
 
-Checks on the last commit: API 56 tests, web 8 tests, lint, types and build all pass. Production `npm audit`: 0 in both apps.
+Checks on the last commit: API 56 tests, web 8 tests, lint, types and build all pass. `npm audit`: 0 in both apps, dev tools included.
 
 ## Roadmap
 
 Ordered by value. "Next" is what makes the biggest difference now.
 
-1. **Next: upgrade Vite and Vitest together.** Clears the remaining dev-tool advisories ([TECHNICAL_DEBT.md](TECHNICAL_DEBT.md) #2).
-2. **Supabase smoke test.** Needs a Supabase project and `DATABASE_URL` from Rob (#3).
-3. **Real Ollama drafting check.** Needs Ollama running with a model (#6).
-4. **Phase 6: login,** only if CareerOps will ever be hosted.
-5. **More job sources,** each behind the `SourceAdapter` interface, respecting each site's terms.
+1. **Next: browser tests for the main flows.** UI checks are still done by hand ([TECHNICAL_DEBT.md](TECHNICAL_DEBT.md) #6).
+2. **Close the outreach limit race** (#3).
+3. **Supabase smoke test.** Needs a Supabase project and `DATABASE_URL` from Rob (#2).
+4. **Real Ollama drafting check.** Needs Ollama running with a model (#5).
+5. **Phase 6: login,** only if CareerOps will ever be hosted.
+6. **More job sources,** each behind the `SourceAdapter` interface, respecting each site's terms.
 
 ## Related docs
 

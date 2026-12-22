@@ -5,11 +5,21 @@ import { buildApp } from '../src/app.js';
 import * as schema from '../src/db/schema.js';
 import type { Db } from '../src/db/types.js';
 
+// Migrating is slow, so each test file does it once and every test starts from a copy of the result.
+let migrated: Promise<File | Blob> | undefined;
+async function migratedCopy() {
+  const client = new PGlite();
+  await migrate(drizzle(client), { migrationsFolder: './drizzle' });
+  const copy = await client.dumpDataDir('none');
+  await client.close();
+  return copy;
+}
+
 // Real Postgres semantics (partial unique indexes, identity columns) in-process.
 export async function testDb(): Promise<Db> {
-  const db = drizzle(new PGlite(), { schema });
-  await migrate(db, { migrationsFolder: './drizzle' });
-  return db as unknown as Db;
+  migrated ??= migratedCopy();
+  const client = new PGlite({ loadDataDir: await migrated });
+  return drizzle(client, { schema }) as unknown as Db;
 }
 
 export async function testApp() {

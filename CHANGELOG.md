@@ -2,7 +2,11 @@
 
 Newest first. Dates are when the work was committed.
 
-## Unreleased: hardening (2026-12-22)
+## 2026-12-22: tooling
+- Vite 5 → 6 and Vitest 2 → 4 in both apps, plus an override for the old `esbuild` under `drizzle-kit`. `npm audit` is now 0 in both apps, dev tools included.
+- API tests copy one migrated database instead of replaying every migration for each test: 12 s → 5.5 s on the same machine.
+
+## 2026-12-22: hardening and restore (`7528cb3`, `1d1c1be`)
 
 **Security**
 - Write requests from any other website are refused (CSRF), checked by `Origin` with `Sec-Fetch-Site` as a backstop. Before this, a page you visited could approve, discard or mark outreach as sent, or switch your active search, because those requests need no CORS preflight.
