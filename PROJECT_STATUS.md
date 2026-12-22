@@ -16,23 +16,21 @@ A working single-user app for running a job search: find and score postings, mov
 | Drafting: template, or local Ollama | Template done; Ollama path tested with a fake model only | API tests |
 | Dashboard and analytics | Done | API tests, browser |
 | Local security: CSRF, DNS rebinding, localhost only | Done | API tests, browser attack check |
-| Backup and restore | Done. Restore only into an empty database, all or nothing | API round-trip tests; browser checks of download and of refusals |
+| Backup and restore | Done. Restore only into an empty database, all or nothing | API round-trip tests, browser test |
 | Saved local mode | Done | Restart test, including a hard kill |
-| Supabase / hosted Postgres | Code path exists, untested since the drizzle 0.45 upgrade | — |
+| Supabase / hosted Postgres | Tests written for a real Postgres 17 server, run in CI. Supabase itself untested | CI only |
 | Login | Not built (by design so far) | — |
 
-Checks on the last commit: API 56 tests, web 8 tests, lint, types and build all pass. `npm audit`: 0 in both apps, dev tools included.
+Checks on the last commit: API 56 tests (plus 2 that need a Postgres server and run in CI), web 8 tests, 5 browser tests, lint, types and build all pass. `npm audit`: 0 in both apps, dev tools included.
 
 ## Roadmap
 
 Ordered by value. "Next" is what makes the biggest difference now.
 
-1. **Next: browser tests for the main flows.** UI checks are still done by hand ([TECHNICAL_DEBT.md](TECHNICAL_DEBT.md) #6).
-2. **Close the outreach limit race** (#3).
-3. **Supabase smoke test.** Needs a Supabase project and `DATABASE_URL` from Rob (#2).
-4. **Real Ollama drafting check.** Needs Ollama running with a model (#5).
-5. **Phase 6: login,** only if CareerOps will ever be hosted.
-6. **More job sources,** each behind the `SourceAdapter` interface, respecting each site's terms.
+1. **Supabase smoke test.** Needs a Supabase project and `DATABASE_URL` from Rob ([TECHNICAL_DEBT.md](TECHNICAL_DEBT.md) #2).
+2. **Real Ollama drafting check.** Needs Ollama running with a model (#4).
+3. **More job sources,** each behind the `SourceAdapter` interface, respecting each site's terms.
+4. **Phase 6: login,** only if CareerOps will ever be hosted.
 
 ## Related docs
 

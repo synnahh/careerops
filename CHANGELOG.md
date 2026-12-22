@@ -2,6 +2,11 @@
 
 Newest first. Dates are when the work was committed.
 
+## 2026-12-22: outreach locking and tests
+- Outreach changes now run one at a time. Two sends at the same moment can no longer both pass the daily limit, and an edit can't slip in under an approval.
+- `npm run test:e2e` in `apps/web`: 5 browser tests of the main flows, using the installed Chrome.
+- Tests for the production Postgres driver, run when `TEST_DATABASE_URL` is set (CI sets it).
+
 ## 2026-12-22: tooling
 - Vite 5 → 6 and Vitest 2 → 4 in both apps, plus an override for the old `esbuild` under `drizzle-kit`. `npm audit` is now 0 in both apps, dev tools included.
 - API tests copy one migrated database instead of replaying every migration for each test: 12 s → 5.5 s on the same machine.

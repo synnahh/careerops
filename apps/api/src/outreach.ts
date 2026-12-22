@@ -1,5 +1,5 @@
 // Outreach rules. The tool never sends: the user sends by hand, then marks SENT.
-import { and, desc, eq, gt } from 'drizzle-orm';
+import { and, desc, eq, gt, sql } from 'drizzle-orm';
 import * as s from './db/schema.js';
 import type { Db } from './db/types.js';
 import { HttpError } from './services.js';
@@ -41,8 +41,14 @@ export async function createDraft(
 
 export type Action = 'approve' | 'discard' | 'mark-sent';
 
+// Outreach changes run one at a time. Without this, two sends at the same moment could both pass the
+// daily limit, or an edit could slip in under an approval. Held until the transaction ends.
+const OUTREACH_LOCK = 7_140_001;
+const lockOutreach = (tx: Pick<Db, 'execute'>) => tx.execute(sql`SELECT pg_advisory_xact_lock(${OUTREACH_LOCK}::bigint)`);
+
 export async function actOnMessage(db: Db, id: number, action: Action, now = new Date()) {
   return db.transaction(async (tx) => {
+    await lockOutreach(tx);
     const m = await getMessage(tx, id);
     let set: Partial<typeof s.outreachMessage.$inferInsert>;
     if (action === 'approve') {
@@ -84,6 +90,7 @@ export async function actOnMessage(db: Db, id: number, action: Action, now = new
 // Editing any text voids an earlier approval.
 export async function editMessage(db: Db, id: number, input: { subject?: string | null; body?: string }) {
   return db.transaction(async (tx) => {
+    await lockOutreach(tx);
     const m = await getMessage(tx, id);
     if (m.status === 'SENT' || m.status === 'DISCARDED') throw new HttpError(409, `Cannot edit a ${m.status} message`);
     const [updated] = await tx
