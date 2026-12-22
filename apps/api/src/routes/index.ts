@@ -6,7 +6,9 @@ import * as s from '../db/schema.js';
 import type { Db } from '../db/types.js';
 import { runDiscovery, SOURCES } from '../discovery.js';
 import type { LlmConfig } from '../drafting.js';
+import { exportAll } from '../export.js';
 import { applicationsDetailed, dashboard } from '../insights.js';
+import { isoDate, list, longText, note, optionalShort, short, webUrl } from '../limits.js';
 import { registerOutreachRoutes } from './outreach.js';
 import {
   analyticsSummary,
@@ -26,56 +28,58 @@ const id = z.coerce.number().int().positive();
 const idParam = z.object({ id });
 
 const profileBody = z.object({
-  displayName: z.string().min(1),
-  locationBase: z.string().nullish(),
+  displayName: short,
+  locationBase: optionalShort,
   willingToRelocate: z.boolean().default(false),
-  workAuthorization: z.string().nullish(),
+  workAuthorization: optionalShort,
   experienceLevel: level,
-  headline: z.string().nullish(),
+  headline: optionalShort,
 });
-const skillsBody = z.array(
+const skillsBody = list(
   z.object({
-    name: z.string().min(1),
-    category: z.string().nullish(),
+    name: z.string().trim().min(1).max(100),
+    category: optionalShort,
     proficiency: z.enum(['aware', 'working', 'proficient', 'expert']),
-    yearsExperience: z.number().nonnegative().nullish(),
-    evidence: z.string().nullish(),
+    yearsExperience: z.number().nonnegative().max(80).nullish(),
+    evidence: note,
   }),
+  500,
 );
+const weight = z.number().nonnegative().max(10);
 const searchProfileBody = z.object({
-  name: z.string().min(1),
-  description: z.string().nullish(),
+  name: short,
+  description: note,
   experienceLevelTarget: level.nullish(),
-  workModes: z.array(mode).default([]),
-  salaryFloor: z.number().nonnegative().nullish(),
-  salaryCurrency: z.string().default('AUD'),
+  workModes: list(mode, 3).default([]),
+  salaryFloor: z.number().nonnegative().max(10_000_000).nullish(),
+  salaryCurrency: z.string().trim().length(3).toUpperCase().default('AUD'),
   weights: z
     .object({
-      keywords: z.number().nonnegative().default(1),
-      location: z.number().nonnegative().default(1),
-      salary: z.number().nonnegative().default(1),
-      experience: z.number().nonnegative().default(1),
-      recency: z.number().nonnegative().default(1),
+      keywords: weight.default(1),
+      location: weight.default(1),
+      salary: weight.default(1),
+      experience: weight.default(1),
+      recency: weight.default(1),
     })
-    .default({}),
-  includeTerms: z.array(z.object({ term: z.string().min(1), weight: z.number().positive().default(1) })).default([]),
-  excludeTerms: z.array(z.string().min(1)).default([]),
-  regions: z.array(z.string().min(1)).default([]),
-  roleTypes: z.array(z.string().min(1)).default([]),
+    .prefault({}), // zod 4: prefault runs the nested defaults, .default({}) would skip them
+  includeTerms: list(z.object({ term: z.string().trim().min(1).max(100), weight: z.number().positive().max(10).default(1) })).default([]),
+  excludeTerms: list(z.string().trim().min(1).max(100)).default([]),
+  regions: list(z.string().trim().min(1).max(100)).default([]),
+  roleTypes: list(z.string().trim().min(1).max(100)).default([]),
 });
 const oppBody = z.object({
-  title: z.string().min(1),
-  companyName: z.string().min(1),
-  locationRaw: z.string().nullish(),
+  title: short,
+  companyName: short,
+  locationRaw: optionalShort,
   workMode: mode.nullish(),
-  salaryMin: z.number().nonnegative().nullish(),
-  salaryMax: z.number().nonnegative().nullish(),
-  salaryCurrency: z.string().nullish(),
+  salaryMin: z.number().nonnegative().max(10_000_000).nullish(),
+  salaryMax: z.number().nonnegative().max(10_000_000).nullish(),
+  salaryCurrency: z.string().trim().length(3).toUpperCase().nullish(),
   experienceLevel: level.nullish(),
-  descriptionText: z.string().nullish(),
-  postingUrl: z.string().url().nullish(),
-  postedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
-  closingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
+  descriptionText: longText.nullish(),
+  postingUrl: webUrl.nullish(),
+  postedDate: isoDate.nullish(),
+  closingDate: isoDate.nullish(),
 });
 
 async function writeSearchProfile(db: Db, profileId: number | null, b: z.infer<typeof searchProfileBody>) {
@@ -138,6 +142,15 @@ async function getSearchProfile(db: Db, pid: number) {
   };
 }
 
+// Postgres error code. Drizzle 0.45+ wraps driver errors and keeps the original as `cause`.
+export function pgCode(err: unknown): string | undefined {
+  for (let e = err, depth = 0; e && typeof e === 'object' && depth < 5; e = (e as { cause?: unknown }).cause, depth++) {
+    const code = (e as { code?: unknown }).code;
+    if (typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code)) return code;
+  }
+  return undefined;
+}
+
 async function activeProfileId(db: Db): Promise<number | null> {
   const [p] = await db.select({ id: s.searchProfile.id }).from(s.searchProfile).where(eq(s.searchProfile.isActive, true));
   return p?.id ?? null;
@@ -146,12 +159,19 @@ async function activeProfileId(db: Db): Promise<number | null> {
 export async function registerRoutes(app: FastifyInstance, db: Db, llm: LlmConfig) {
   app.setErrorHandler((err, _req, reply) => {
     if (err instanceof HttpError) return reply.status(err.statusCode).send({ error: err.message });
-    if (err instanceof z.ZodError) return reply.status(400).send({ error: 'Invalid request', issues: err.issues });
-    const e = err as { statusCode?: number; code?: string; message: string };
+    if (err instanceof z.ZodError) {
+      // Name the field so the person can fix it: "title: Too big: expected string to have <=200 characters".
+      const first = err.issues[0];
+      const field = first?.path.filter((k) => typeof k === 'string').join('.');
+      const error = first ? `${field ? `${field}: ` : ''}${first.message}` : 'Invalid request';
+      return reply.status(400).send({ error, issues: err.issues });
+    }
+    const e = err as { statusCode?: number; message: string };
     // Client errors Fastify raises itself, such as malformed JSON.
     if (e.statusCode && e.statusCode < 500) return reply.status(e.statusCode).send({ error: e.message });
-    if (e.code === '23505') return reply.status(409).send({ error: 'That name is already in use' });
-    if (e.code === '23514') return reply.status(400).send({ error: 'Those values are not valid together' });
+    const code = pgCode(err);
+    if (code === '23505') return reply.status(409).send({ error: 'That name is already in use' });
+    if (code === '23514') return reply.status(400).send({ error: 'Those values are not valid together' });
     app.log.error(err);
     return reply.status(500).send({ error: 'Internal error' });
   });
@@ -159,6 +179,12 @@ export async function registerRoutes(app: FastifyInstance, db: Db, llm: LlmConfi
   registerOutreachRoutes(app, db, llm);
 
   app.get('/dashboard', async () => dashboard(db));
+  // A full copy of the user's data, downloaded as a file.
+  app.get('/export', async (_req, reply) => {
+    const data = await exportAll(db);
+    const day = data.exportedAt.slice(0, 10);
+    return reply.header('Content-Disposition', `attachment; filename="careerops-backup-${day}.json"`).header('Cache-Control', 'no-store').send(data);
+  });
 
   // ----- Candidate profile (single-user singleton) -----
   app.get('/profile', async () => {
@@ -277,7 +303,7 @@ export async function registerRoutes(app: FastifyInstance, db: Db, llm: LlmConfi
   const listQuery = z.object({
     searchProfileId: id.optional(),
     minScore: z.coerce.number().min(0).max(100).optional(),
-    q: z.string().optional(),
+    q: z.string().max(200).optional(),
     status: z.enum(['ACTIVE', 'EXPIRED', 'CLOSED', 'REMOVED']).default('ACTIVE'),
     includeExcluded: z.enum(['true', 'false']).default('false'),
   });
@@ -322,7 +348,7 @@ export async function registerRoutes(app: FastifyInstance, db: Db, llm: LlmConfi
     return reply.status(201).send(r);
   });
   app.post('/opportunities/import', async (req) => {
-    const b = z.object({ source: z.string().min(1), items: z.array(oppBody.extend({ sourceJobId: z.string().optional() })).min(1) }).parse(req.body);
+    const b = z.object({ source: z.string().trim().min(1).max(50), items: list(oppBody.extend({ sourceJobId: z.string().max(200).optional() }), 1000).min(1) }).parse(req.body);
     const tally = { created: 0, updated: 0, unchanged: 0 };
     for (const item of b.items) tally[(await upsertOpportunity(db, { ...item, source: b.source })).outcome]++;
     const pid = await activeProfileId(db);
@@ -333,7 +359,7 @@ export async function registerRoutes(app: FastifyInstance, db: Db, llm: LlmConfi
   // ----- Discovery -----
   app.get('/discovery/sources', async () => Object.keys(SOURCES));
   app.post('/discovery/run', async (req) => {
-    const b = z.object({ source: z.string(), query: z.string().optional() }).parse(req.body);
+    const b = z.object({ source: z.string().trim().min(1).max(50), query: z.string().trim().max(200).optional() }).parse(req.body);
     const result = await runDiscovery(db, b.source, b.query);
     const pid = await activeProfileId(db);
     if (pid) await rescore(db, pid);
@@ -349,7 +375,7 @@ export async function registerRoutes(app: FastifyInstance, db: Db, llm: LlmConfi
   });
   app.post('/applications', async (req, reply) => {
     const b = z
-      .object({ opportunityId: id, searchProfileId: id.nullish(), notes: z.string().nullish(), priority: z.number().int().nullish() })
+      .object({ opportunityId: id, searchProfileId: id.nullish(), notes: note, priority: z.number().int().min(-1000).max(1000).nullish() })
       .parse(req.body);
     const pid = b.searchProfileId ?? (await activeProfileId(db));
     return reply.status(201).send(await createApplication(db, { ...b, searchProfileId: pid }));
@@ -363,7 +389,7 @@ export async function registerRoutes(app: FastifyInstance, db: Db, llm: LlmConfi
   });
   app.patch('/applications/:id', async (req) => {
     const { id: aid } = idParam.parse(req.params);
-    const b = z.object({ notes: z.string().nullish(), priority: z.number().int().nullish(), externalRef: z.string().nullish(), resumeVersionId: id.nullish() }).parse(req.body);
+    const b = z.object({ notes: note, priority: z.number().int().min(-1000).max(1000).nullish(), externalRef: optionalShort, resumeVersionId: id.nullish() }).parse(req.body);
     if (b.resumeVersionId) {
       const [r] = await db.select().from(s.resumeVersion).where(eq(s.resumeVersion.id, b.resumeVersionId));
       if (!r) throw new HttpError(404, 'Resume version not found');
@@ -375,7 +401,7 @@ export async function registerRoutes(app: FastifyInstance, db: Db, llm: LlmConfi
   // The human-review checkpoint is structural: SUBMITTED is only reachable from READY_FOR_REVIEW.
   app.post('/applications/:id/transition', async (req) => {
     const { id: aid } = idParam.parse(req.params);
-    const b = z.object({ to: z.enum(APPLICATION_STATES), reason: z.string().nullish() }).parse(req.body);
+    const b = z.object({ to: z.enum(APPLICATION_STATES), reason: z.string().max(1000).nullish() }).parse(req.body);
     return transitionApplication(db, aid, b.to, b.reason);
   });
 

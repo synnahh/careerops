@@ -6,4 +6,4 @@ const config = loadConfig();
 const { db } = createDb(config.DATABASE_URL);
 const app = await buildApp(config, db, { url: config.OLLAMA_URL, model: config.OLLAMA_MODEL });
 
-await app.listen({ port: config.PORT, host: '0.0.0.0' });
+await app.listen({ port: config.PORT, host: config.HOST });

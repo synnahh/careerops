@@ -1,7 +1,7 @@
-import { Plus, X } from 'lucide-react';
+import { Download, Plus, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Field, Loading, Modal, Segmented, useAction } from '../components/ui';
-import { send, useLoad } from '../lib/api';
+import { API_URL, send, useLoad } from '../lib/api';
 import { capital, plural, shortDate } from '../lib/format';
 import { LEVELS, type Dashboard, type Level, type Me as MeData, type Proficiency, type Resume, type Skill } from '../lib/types';
 
@@ -34,13 +34,13 @@ function Details({ me }: { me: MeData }) {
   return (
     <form className="panel form" onSubmit={submit}>
       <h2>Your details</h2>
-      <Field label="Name" hint="Signs your drafts"><input name="displayName" required defaultValue={p?.displayName ?? ''} /></Field>
-      <Field label="Headline"><input name="headline" defaultValue={p?.headline ?? ''} placeholder="Graduate full stack developer" /></Field>
+      <Field label="Name" hint="Signs your drafts"><input name="displayName" maxLength={200} required defaultValue={p?.displayName ?? ''} /></Field>
+      <Field label="Headline"><input name="headline" maxLength={200} defaultValue={p?.headline ?? ''} placeholder="Graduate full stack developer" /></Field>
       <div className="two">
-        <Field label="Based in"><input name="locationBase" defaultValue={p?.locationBase ?? ''} /></Field>
+        <Field label="Based in"><input name="locationBase" maxLength={200} defaultValue={p?.locationBase ?? ''} /></Field>
         <Field label="Level"><select name="experienceLevel" defaultValue={p?.experienceLevel ?? 'graduate'}>{LEVELS.map((l) => <option key={l} value={l}>{capital(l)}</option>)}</select></Field>
       </div>
-      <Field label="Work rights"><input name="workAuthorization" defaultValue={p?.workAuthorization ?? ''} placeholder="Australian citizen" /></Field>
+      <Field label="Work rights"><input name="workAuthorization" maxLength={200} defaultValue={p?.workAuthorization ?? ''} placeholder="Australian citizen" /></Field>
       <label className="check"><input type="checkbox" name="willingToRelocate" defaultChecked={p?.willingToRelocate} />Open to relocating</label>
       <footer><button className="primary" disabled={busy}>Save details</button></footer>
     </form>
@@ -111,13 +111,23 @@ function Resumes() {
       {open === 'new' && (
         <Modal title="New resume version" onClose={() => setOpen(null)}>
           <form className="form" onSubmit={submit}>
-            <Field label="Label"><input name="label" required autoFocus placeholder="Backend focus" /></Field>
-            <Field label="Resume text" hint="Versions can't be edited later, so your results stay tied to what you sent."><textarea name="content" required rows={12} /></Field>
+            <Field label="Label"><input name="label" maxLength={200} required autoFocus placeholder="Backend focus" /></Field>
+            <Field label="Resume text" hint="Versions can't be edited later, so your results stay tied to what you sent."><textarea name="content" maxLength={100000} required rows={12} /></Field>
             <footer><button type="button" onClick={() => setOpen(null)}>Cancel</button><button className="primary" disabled={busy}>Save version</button></footer>
           </form>
         </Modal>
       )}
       {open && open !== 'new' && <Modal title={open.label} onClose={() => setOpen(null)}><p className="prose">{open.content}</p></Modal>}
+    </section>
+  );
+}
+
+function Backup() {
+  return (
+    <section className="panel">
+      <h2>Your data</h2>
+      <p className="sub">Everything stays on this computer. Download a copy now and then, so a lost or broken folder can't take your history with it.</p>
+      <div className="actions inline"><a className="btn" href={`${API_URL}/export`} download><Download size={16} aria-hidden="true" />Download a backup</a></div>
     </section>
   );
 }
@@ -128,7 +138,7 @@ export function Me() {
   return (
     <>
       <header className="page-head"><div><h1>Your profile</h1><p>What matches are measured against and drafts are written from.</p></div></header>
-      <div className="me"><Details me={data} /><div className="stack"><Skills me={data} /><Resumes /></div></div>
+      <div className="me"><Details me={data} /><div className="stack"><Skills me={data} /><Resumes /><Backup /></div></div>
     </>
   );
 }

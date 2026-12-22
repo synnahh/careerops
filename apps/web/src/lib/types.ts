@@ -31,6 +31,7 @@ export interface JobFacts {
 export interface Opportunity extends JobFacts {
   id: number;
   source: string;
+  status: 'ACTIVE' | 'EXPIRED' | 'CLOSED' | 'REMOVED';
   salaryRaw: string | null;
   experienceLevel: Level | null;
   descriptionText: string | null;

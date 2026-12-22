@@ -1,3 +1,5 @@
+> **Historical.** This is the Phase 0 plan from October 2026, kept for the record. Some of it changed (Drizzle was chosen, Phases 1–5 are built). For the current state see [PROJECT_STATUS.md](PROJECT_STATUS.md).
+
 # CareerOps Phase 0 — Foundations Summary
 
 **Date:** 2026-09-07  

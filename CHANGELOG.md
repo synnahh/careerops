@@ -1,0 +1,37 @@
+# Changelog
+
+Newest first. Dates are when the work was committed.
+
+## Unreleased: hardening (2026-12-22)
+
+**Security**
+- Write requests from any other website are refused (CSRF), checked by `Origin` with `Sec-Fetch-Site` as a backstop. Before this, a page you visited could approve, discard or mark outreach as sent, or switch your active search, because those requests need no CORS preflight.
+- Only local host names are answered, which blocks DNS rebinding.
+- The production server (`npm start`) listens on `127.0.0.1` unless `HOST` says otherwise. It used to listen on every network interface.
+- Every input has size limits. Posting links must be `http` or `https`.
+- Job-board data is validated field by field and times out after 20 s.
+- `drizzle-orm` 0.36 → 0.45 and `zod` 3 → 4, clearing both high-severity production advisories. `drizzle-kit` 0.28 → 0.31.
+
+**Fixes**
+- A dismissed posting no longer comes back when discovery sees it again.
+- Opening the app as `[::1]` or `127.0.0.1` instead of `localhost` no longer breaks loading and saving.
+- Database constraint errors keep mapping to 400/409 after the drizzle upgrade (it now wraps driver errors).
+
+**Added**
+- Second-opinion review by Codex; its accepted findings are fixed (missing-Origin backstop, `ALLOWED_HOSTS` with ports, consistent export snapshot).
+- Profile → Your data → Download a backup (`GET /export`, every table as JSON).
+- Opportunities → Show dismissed, with Restore.
+
+**Tests:** API 34 → 50, all passing. Web 8, all passing.
+
+## 2026-12-21: interface redesign (`52b1993`)
+Dashboard, drag-and-drop pipeline, live search ranking, Ctrl+K, light and dark themes, phone and tablet layouts. `npm run demo` (invented data) and persistent `npm run dev:local`. Whole-word term matching.
+
+## 2026-12-21: outreach and drafting (`43eedeb`)
+Outreach queue with approval, daily limit and cooldown (never sends). Resume versions. Drafting from a template, or a local Ollama model if configured.
+
+## 2026-12-19: MVP (`4260316`, `410e0db`)
+Discovery (Remotive, import, manual), explainable scoring, application pipeline with a required review step, analytics, profile and skills editor.
+
+## 2026-10-19: Phase 0 (`74c9078`)
+Scaffolding, schema and migrations, CI with secret scanning.

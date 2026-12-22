@@ -6,17 +6,18 @@ import type { Db } from '../db/types.js';
 import { draft, type LlmConfig } from '../drafting.js';
 import { actOnMessage, createDraft, editMessage } from '../outreach.js';
 import { outreachQuota } from '../insights.js';
+import { note, optionalShort, short } from '../limits.js';
 import { HttpError } from '../services.js';
 
 const id = z.coerce.number().int().positive();
 const idParam = z.object({ id });
 const contactBody = z.object({
-  name: z.string().min(1),
-  companyName: z.string().min(1),
-  role: z.string().nullish(),
+  name: short,
+  companyName: short,
+  role: optionalShort,
   channel: z.enum(['email', 'linkedin', 'other']),
-  handle: z.string().trim().toLowerCase().min(1),
-  notes: z.string().nullish(),
+  handle: z.string().trim().toLowerCase().min(1).max(320),
+  notes: note,
   doNotContact: z.boolean().optional(),
 });
 
@@ -46,12 +47,12 @@ export function registerOutreachRoutes(app: FastifyInstance, db: Db, llm: LlmCon
   app.get('/outreach/quota', async () => outreachQuota(db));
   app.post('/outreach', async (req, reply) => {
     const b = z
-      .object({ contactId: id, applicationId: id.nullish(), subject: z.string().nullish(), body: z.string().min(1) })
+      .object({ contactId: id, applicationId: id.nullish(), subject: optionalShort, body: z.string().min(1).max(10_000) })
       .parse(req.body);
     return reply.status(201).send(await createDraft(db, b));
   });
   app.patch('/outreach/:id', async (req) => {
-    const b = z.object({ subject: z.string().nullish(), body: z.string().min(1).optional() }).parse(req.body);
+    const b = z.object({ subject: optionalShort, body: z.string().min(1).max(10_000).optional() }).parse(req.body);
     return editMessage(db, idParam.parse(req.params).id, b);
   });
   app.post('/outreach/:id/:action', async (req) => {
@@ -69,7 +70,7 @@ export function registerOutreachRoutes(app: FastifyInstance, db: Db, llm: LlmCon
   // ----- Resume versions -----
   app.get('/resumes', async () => db.select().from(s.resumeVersion).orderBy(s.resumeVersion.id));
   app.post('/resumes', async (req, reply) => {
-    const b = z.object({ label: z.string().min(1), content: z.string().min(1) }).parse(req.body);
+    const b = z.object({ label: short, content: z.string().min(1).max(100_000) }).parse(req.body);
     const [row] = await db.insert(s.resumeVersion).values(b).onConflictDoNothing().returning();
     if (!row) throw new HttpError(409, 'A resume with that label already exists');
     return reply.status(201).send(row);

@@ -18,7 +18,7 @@ DISCOVER  →  MATCH  →  APPLY  →  REACH OUT  →  MEASURE
 
 ## 📍 Status
 
-> **Phases 1–5 built.** Discovery, explainable match scoring, application pipeline with a non-skippable review step, resume versions, drafting help, an outreach CRM with an approval queue and rate limits, and analytics. **Not built:** Phase 6 hardening (auth, notifications); single-user by ADR, so run it locally and do not expose it.
+> **Phases 1–5 built.** Discovery, explainable match scoring, application pipeline with a non-skippable review step, resume versions, drafting help, an outreach CRM with an approval queue and rate limits, and analytics. **Not built:** login (Phase 6). It's single-user by ADR and listens on this computer only; see [`docs/security/local-api.md`](docs/security/local-api.md) before exposing it. Current state: [`PROJECT_STATUS.md`](PROJECT_STATUS.md).
 
 Drafting uses a plain template by default. Set `OLLAMA_MODEL` in `apps/api/.env` to rewrite drafts with a local model. CareerOps never sends messages or submits applications.
 
@@ -45,6 +45,7 @@ To use Supabase or another Postgres instead: set `DATABASE_URL` in `apps/api/.en
 - **Pipeline:** drag a card between stages. Only allowed moves accept a drop, and closing asks first.
 - **Searches:** change keywords or weights and watch the ranking update before you save.
 - **Outreach:** approve, send yourself, mark as sent.
+- **Profile:** your skills, resume versions, and a one-click backup of all your data.
 - **Everywhere:** Ctrl+K search, light and dark themes, phone and tablet layouts.
 
 ## 🗂️ Structure
@@ -68,7 +69,11 @@ CareerOps/
 
 | Resource | Location |
 |---|---|
-| Phase 0 summary | [`PHASE_0_SUMMARY.md`](PHASE_0_SUMMARY.md) |
+| Status and roadmap | [`PROJECT_STATUS.md`](PROJECT_STATUS.md) |
+| Changes | [`CHANGELOG.md`](CHANGELOG.md) |
+| Known weaknesses | [`TECHNICAL_DEBT.md`](TECHNICAL_DEBT.md) |
+| Security model | [`docs/security/local-api.md`](docs/security/local-api.md) |
+| Phase 0 summary (historical) | [`PHASE_0_SUMMARY.md`](PHASE_0_SUMMARY.md) |
 | Operating mode source of truth | `D:\Work\AI\Prompts\GitHub\career-tool` |
 | Project knowledge, decisions and roadmap | Obsidian vault → `01 - PROJECTS\CareerOps\` |
 

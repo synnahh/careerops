@@ -19,14 +19,14 @@ function AddContact({ onClose }: { onClose: () => void }) {
     <Modal title="Add a contact" onClose={onClose}>
       <form className="form" onSubmit={submit}>
         <div className="two">
-          <Field label="Name"><input name="name" required autoFocus /></Field>
-          <Field label="Company"><input name="companyName" required /></Field>
-          <Field label="Their role"><input name="role" /></Field>
+          <Field label="Name"><input name="name" maxLength={200} required autoFocus /></Field>
+          <Field label="Company"><input name="companyName" maxLength={200} required /></Field>
+          <Field label="Their role"><input name="role" maxLength={200} /></Field>
           <Field label="Contact them by">
             <select name="channel"><option value="email">Email</option><option value="linkedin">LinkedIn</option><option value="other">Other</option></select>
           </Field>
         </div>
-        <Field label="Address or profile"><input name="handle" required /></Field>
+        <Field label="Address or profile"><input name="handle" maxLength={320} required /></Field>
         <footer><button type="button" onClick={onClose}>Cancel</button><button className="primary" disabled={busy}>Add contact</button></footer>
       </form>
     </Modal>

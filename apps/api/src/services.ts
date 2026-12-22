@@ -182,7 +182,8 @@ export async function upsertOpportunity(
     }).map(String);
     await tx
       .update(s.opportunity)
-      .set({ ...(real.length ? values : {}), lastSeenAt: new Date(), status: 'ACTIVE' })
+      // Seen again, so it is live. A posting the user dismissed (REMOVED) stays dismissed.
+      .set({ ...(real.length ? values : {}), lastSeenAt: new Date(), status: existing.status === 'REMOVED' ? 'REMOVED' : 'ACTIVE' })
       .where(eq(s.opportunity.id, existing.id));
     if (real.length) {
       await tx

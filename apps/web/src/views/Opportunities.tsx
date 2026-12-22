@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, ExternalLink, FileUp, Plus, Search, X } from 'lucide-react';
+import { ArrowLeft, Check, ExternalLink, FileUp, Plus, RotateCcw, Search, X } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Empty, Field, Loading, Modal, Score, useAction, useToast } from '../components/ui';
 import { send, useLoad } from '../lib/api';
@@ -37,12 +37,12 @@ export function AddOpportunity({ onClose }: { onClose: () => void }) {
     <Modal title="Add an opportunity" onClose={onClose}>
       <form className="form" onSubmit={submit}>
         <div className="two">
-          <Field label="Job title"><input name="title" required autoFocus /></Field>
-          <Field label="Company"><input name="companyName" required /></Field>
+          <Field label="Job title"><input name="title" maxLength={200} required autoFocus /></Field>
+          <Field label="Company"><input name="companyName" maxLength={200} required /></Field>
         </div>
-        <Field label="Description" hint="Paste the posting. Scoring and skill gaps are read from this text."><textarea name="descriptionText" rows={6} /></Field>
+        <Field label="Description" hint="Paste the posting. Scoring and skill gaps are read from this text."><textarea name="descriptionText" maxLength={100000} rows={6} /></Field>
         <div className="two">
-          <Field label="Location"><input name="locationRaw" /></Field>
+          <Field label="Location"><input name="locationRaw" maxLength={200} /></Field>
           <Field label="Work mode">
             <select name="workMode">
               <option value="">Not stated</option>
@@ -59,7 +59,7 @@ export function AddOpportunity({ onClose }: { onClose: () => void }) {
           </Field>
           <Field label="Closing date"><input name="closingDate" type="date" /></Field>
         </div>
-        <Field label="Link to the posting"><input name="postingUrl" type="url" placeholder="https://" /></Field>
+        <Field label="Link to the posting"><input name="postingUrl" maxLength={2000} type="url" placeholder="https://" /></Field>
         <footer>
           <button type="button" onClick={onClose}>Cancel</button>
           <button className="primary" disabled={busy}>Add opportunity</button>
@@ -132,7 +132,9 @@ function Detail({ o }: { o: Opportunity }) {
     run(async () => {
       await send('PATCH', `/opportunities/${o.id}`, { status: 'REMOVED' });
       go('opportunities');
-    }, `Dismissed ${o.title}`);
+    }, `Dismissed ${o.title}. Find it under Show dismissed.`);
+  const restore = () => send('PATCH', `/opportunities/${o.id}`, { status: 'ACTIVE' });
+  const dismissed = o.status === 'REMOVED';
   return (
     <article className="detail">
       <a className="back" href={href('opportunities')}><ArrowLeft size={16} aria-hidden="true" />All opportunities</a>
@@ -147,8 +149,11 @@ function Detail({ o }: { o: Opportunity }) {
         <li>Posted {ago(o.postedDate ?? o.firstSeenAt)}</li>
         {close && <li className={close.soon ? 'soon' : ''}>{close.text}</li>}
       </ul>
+      {dismissed && <p className="sub">You dismissed this posting. Discovery won't bring it back unless you restore it.</p>}
       <div className="actions">
-        {o.application ? (
+        {dismissed ? (
+          <button className="primary" disabled={busy} onClick={() => void run(restore, `Restored ${o.title}`)}><RotateCcw size={16} aria-hidden="true" />Restore</button>
+        ) : o.application ? (
           <a className="btn primary" href={href('pipeline', o.application.id)}><Check size={16} aria-hidden="true" />{STATE_LABEL[o.application.state]}: open</a>
         ) : (
           <button className="primary" disabled={busy} onClick={() => void track()}><Plus size={16} aria-hidden="true" />Track this job</button>
@@ -158,7 +163,7 @@ function Detail({ o }: { o: Opportunity }) {
             <ExternalLink size={16} aria-hidden="true" />{o.source === 'REMOTIVE' ? 'View on Remotive' : 'View posting'}
           </a>
         )}
-        {!o.application && <button disabled={busy} onClick={() => void dismiss()}><X size={16} aria-hidden="true" />Dismiss</button>}
+        {!o.application && !dismissed && <button disabled={busy} onClick={() => void dismiss()}><X size={16} aria-hidden="true" />Dismiss</button>}
       </div>
       {b ? (
         <section>
@@ -208,7 +213,8 @@ const SORTS: Record<Sort, (a: Opportunity, b: Opportunity) => number> = {
 };
 
 export function Opportunities({ id }: { id: number | null }) {
-  const { data, error, reload } = useLoad<{ opportunities: Opportunity[] }>('/opportunities');
+  const [showDismissed, setShowDismissed] = useState(false);
+  const { data, error, reload } = useLoad<{ opportunities: Opportunity[] }>(showDismissed ? '/opportunities?status=REMOVED&includeExcluded=true' : '/opportunities');
   const [q, setQ] = useState('');
   const [mode, setMode] = useState('');
   const [min, setMin] = useState(0);
@@ -237,20 +243,21 @@ export function Opportunities({ id }: { id: number | null }) {
     setMode('');
     setMin(0);
     setHideTracked(false);
+    setShowDismissed(false);
   };
   return (
     <>
       <header className="page-head">
         <div>
           <h1>Opportunities</h1>
-          <p>{list.length === all.length ? plural(all.length, 'posting') : `${list.length} of ${plural(all.length, 'posting')}`}</p>
+          <p>{list.length === all.length ? plural(all.length, showDismissed ? 'dismissed posting' : 'posting') : `${list.length} of ${plural(all.length, showDismissed ? 'dismissed posting' : 'posting')}`}</p>
         </div>
         <div className="actions">
           <button onClick={() => setDialog('find')}><Search size={16} aria-hidden="true" />Find jobs</button>
           <button className="primary" onClick={() => setDialog('add')}><Plus size={16} aria-hidden="true" />Add</button>
         </div>
       </header>
-      {all.length === 0 ? (
+      {all.length === 0 && !showDismissed ? (
         <section className="panel">
           <Empty title="No postings yet">
             <p>Search a job source, import a file, or add one you found yourself.</p>
@@ -273,6 +280,7 @@ export function Opportunities({ id }: { id: number | null }) {
               </select>
               <label className="range"><span>Score {min}+</span><input type="range" min={0} max={95} step={5} value={min} onChange={(e) => setMin(Number(e.target.value))} /></label>
               <label className="check"><input type="checkbox" checked={hideTracked} onChange={(e) => setHideTracked(e.target.checked)} />Hide tracked</label>
+              <label className="check"><input type="checkbox" checked={showDismissed} onChange={(e) => setShowDismissed(e.target.checked)} />Show dismissed</label>
             </div>
             <ul className="rows">
               {list.map((o) => {
@@ -288,7 +296,9 @@ export function Opportunities({ id }: { id: number | null }) {
                 );
               })}
             </ul>
-            {list.length === 0 && <Empty title="Nothing matches these filters"><button onClick={clear}>Clear filters</button></Empty>}
+            {list.length === 0 && (showDismissed && all.length === 0
+              ? <Empty title="Nothing dismissed"><button onClick={() => setShowDismissed(false)}>Back to postings</button></Empty>
+              : <Empty title="Nothing matches these filters"><button onClick={clear}>Clear filters</button></Empty>)}
           </div>
           <div className="panel detail-pane">
             {selected ? <Detail key={selected.id} o={selected} /> : (

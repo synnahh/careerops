@@ -1,13 +1,13 @@
 # API overview (MVP)
 
-Single-user, no auth (see ADR). All bodies validated with zod; errors are `{ error }` (400 validation, 404, 409 conflict, 502 upstream).
+Single-user, no auth (see ADR). Listens on 127.0.0.1; writes from other websites and non-local `Host` headers get 403 (see `docs/security/local-api.md`). All bodies validated with zod, with size caps from `src/limits.ts`; errors are `{ error }` (400 validation, 403 guard, 404, 409 conflict, 429 outreach limits, 502 upstream).
 
 | Area | Endpoints |
 |---|---|
-| App | `GET /meta` (`{mode, draftingModel}`), `GET /dashboard` (everything the dashboard shows, in one read) |
+| App | `GET /meta` (`{mode, draftingModel}`), `GET /dashboard` (everything the dashboard shows, in one read), `GET /export` (backup of every table, as a JSON download) |
 | Candidate | `GET/PUT /profile`, `PUT /profile/skills` (replaces set) |
 | Search profiles | `GET/POST /search-profiles`, `GET/PUT/DELETE /search-profiles/:id` (delete = archive), `POST /:id/activate`, `POST /:id/rescore`, `POST /search-profiles/preview` (ranks with unsaved settings, saves nothing) |
-| Opportunities | `GET /opportunities` (active postings ranked by active profile; `?q&minScore&status&searchProfileId&includeExcluded`), `GET /:id`, `PATCH /:id` (status, e.g. dismiss), `POST /opportunities` (manual), `POST /opportunities/import` |
+| Opportunities | `GET /opportunities` (active postings ranked by active profile; `?q&minScore&status&searchProfileId&includeExcluded`), `GET /:id`, `PATCH /:id` (status: `REMOVED` dismisses, `ACTIVE` restores), `POST /opportunities` (manual), `POST /opportunities/import` |
 | Discovery | `GET /discovery/sources`, `POST /discovery/run {source, query}` |
 | Applications | `GET/POST /applications`, `GET/PATCH /applications/:id`, `POST /:id/transition`, `GET /applications/transitions` |
 | Resumes | `GET/POST /resumes`; attach with `PATCH /applications/:id {resumeVersionId}` |
@@ -20,7 +20,7 @@ Single-user, no auth (see ADR). All bodies validated with zod; errors are `{ err
 - **Scoring is deterministic** (`src/matching.ts`): five dimensions (keywords, location, salary, experience, recency) weighted by the search profile; every dimension returns a human-readable reason. Excluded terms zero the score and hide the posting from the ranked list. Unknown salary/location/level is neutral (0.5), not a penalty. Skill gaps come from the skill catalogue found in the posting vs. the candidate's skills. No LLM: nothing here needed one.
 - **Terms match whole words** (`mentions()` in `src/matching.ts`), so "java" does not match "javascript".
 - **Matches are persisted** in `opportunity_match` and recomputed on activate, profile edit, skill change, and every import/discovery run.
-- **Import dedups** on `(source, source_job_id)`; material changes write an `opportunity_snapshot`; unchanged re-sightings only bump `last_seen_at`.
+- **Import dedups** on `(source, source_job_id)`; material changes write an `opportunity_snapshot`; unchanged re-sightings only bump `last_seen_at`. A re-sighting reactivates an expired or closed posting but never one the user dismissed.
 - **Review checkpoint is structural**: `SUBMITTED` is reachable only from `READY_FOR_REVIEW` (state machine). The tool never submits anything externally.
 - **Discovery** is on-demand only. The Remotive adapter hits their public API; their terms ask for attribution and very low request volume, so there is no scheduler. Add sources by implementing `SourceAdapter` in `src/discovery.ts`.
 - **Local mode is Postgres in-process.** `npm run dev:local` saves PGlite files to `apps/api/.data` (`DATA_DIR` overrides); `npm run demo` is in-memory with invented data. Both run the real migrations.
