@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { plural, shortDate } from '../lib/format';
+import { plural, shortDate, skillName } from '../lib/format';
 import { layoutFlow } from '../lib/flow';
-import type { Dashboard, FlowStage } from '../lib/types';
+import { href } from '../lib/route';
+import type { Dashboard, FlowStage, Waiting } from '../lib/types';
 import { useSize } from './ui';
 
 const H = 230;
@@ -67,11 +68,11 @@ export function WeeklyBars({ weeks }: { weeks: Dashboard['weekly'] }) {
   const { ref, width } = useSize<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const h = 190;
-  const max = Math.max(2, ...weeks.map((w) => w.submitted));
+  const max = Math.max(2, ...weeks.flatMap((w) => [w.submitted, w.interviews]));
   const ticks = [...new Set([Math.ceil(max / 2), max])];
   const left = 20;
   const slot = (width - left) / weeks.length;
-  const bar = Math.min(24, slot * 0.55);
+  const bar = Math.min(12, slot * 0.36);
   const recent = weeks.slice(-4);
   const total = (k: 'submitted' | 'interviews') => recent.reduce((n, w) => n + w[k], 0);
   const shown = hover === null ? { submitted: total('submitted'), interviews: total('interviews') } : weeks[hover]!;
@@ -88,22 +89,57 @@ export function WeeklyBars({ weeks }: { weeks: Dashboard['weekly'] }) {
               <text x={0} y={h - (t / max) * (h - 14) + 4}>{t}</text>
             </g>
           ))}
-          <line x1={left} x2={width} y1={h} y2={h} className="axis" />
           {weeks.map((w, i) => {
-            const bh = (w.submitted / max) * (h - 14);
-            const x = left + i * slot + (slot - bar) / 2;
-            const r = Math.min(4, bh);
+            const x = left + i * slot + slot / 2;
+            const column = (n: number, x0: number, cls: string) => {
+              const bh = (n / max) * (h - 14);
+              const r = Math.min(4, bh, bar / 2);
+              return bh > 0 && <path className={cls} d={`M${x0},${h} V${h - bh + r} Q${x0},${h - bh} ${x0 + r},${h - bh} H${x0 + bar - r} Q${x0 + bar},${h - bh} ${x0 + bar},${h - bh + r} V${h} Z`} />;
+            };
             return (
               <g key={w.weekStart} className={hover !== null && hover !== i ? 'dim' : ''}>
-                {bh > 0 && <path className="bar" d={`M${x},${h} V${h - bh + r} Q${x},${h - bh} ${x + r},${h - bh} H${x + bar - r} Q${x + bar},${h - bh} ${x + bar},${h - bh + r} V${h} Z`} />}
+                {column(w.submitted, x - bar - 1, 'bar')}
+                {column(w.interviews, x + 1, 'bar second')}
                 {(i % (width < 420 ? 4 : 2) === (weeks.length - 1) % 2) && <text x={left + i * slot + slot / 2} y={h + 16} textAnchor="middle">{shortDate(w.weekStart)}</text>}
                 <rect x={left + i * slot} y={0} width={slot} height={h} fill="transparent" tabIndex={0} role="img" aria-label={`Week of ${shortDate(w.weekStart)}: ${w.submitted} submitted, ${w.interviews} interviews`} onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} />
               </g>
             );
           })}
+          <line x1={left} x2={width} y1={h} y2={h} className="axis" />
         </svg>
       )}
+      <div className="legend"><span><i className="k adv" />Sent</span><span><i className="k open" />Interviews</span></div>
     </div>
+  );
+}
+
+// How long each submitted application has been quiet, against how long replies usually take.
+export function WaitingBars({ rows, typical, followUp }: { rows: Waiting[]; typical: number | null; followUp: number }) {
+  const [showAll, setShowAll] = useState(false);
+  const max = Math.max(followUp * 1.5, (typical ?? 0) * 1.5, ...rows.map((r) => r.days));
+  const late = rows.some((r) => r.days >= followUp);
+  return (
+    <>
+      <ul className="waits">
+        {(showAll ? rows : rows.slice(0, 5)).map((r) => (
+          <li key={r.id}>
+            <a href={href('pipeline', r.id)}>
+              <span><b>{r.companyName}</b><small>{r.title}</small></span>
+              <strong>{r.days === 0 ? 'Today' : plural(r.days, 'day')}</strong>
+              <span className="track" aria-hidden="true">
+                <i className={r.days >= followUp ? 'gap' : 'have'} style={{ width: `${(r.days / max) * 100}%` }} />
+                {typical !== null && <u style={{ left: `${(typical / max) * 100}%` }} />}
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      {rows.length > 5 && <button className="more" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>{showAll ? 'Show fewer' : `Show ${rows.length - 5} more`}</button>}
+      <div className="legend">
+        {typical !== null && <span><i className="k tick" />Replies usually take {plural(typical, 'day')}</span>}
+        {late && <span><i className="k gap" />Worth a follow-up</span>}
+      </div>
+    </>
   );
 }
 
@@ -113,11 +149,11 @@ export function SkillDemand({ skills }: { skills: Dashboard['skillDemand'] }) {
     <>
       <ul className="hbars">
         {skills.map((s) => (
-          <li key={s.name} title={`${s.name}: ${plural(s.postings, 'posting')}, ${s.have ? 'you have it' : 'not on your profile'}`}>
-            <span>{s.name}</span>
+          <li key={s.name}><a href={href('opportunities', null, s.name)} title={`See the ${plural(s.postings, 'posting')} that mention ${skillName(s.name)}`}>
+            <span>{skillName(s.name)}</span>
             <span className="hbar"><i className={s.have ? 'have' : 'gap'} style={{ width: `${(s.postings / max) * 100}%` }} /></span>
             <b>{s.postings}<span className="sr"> postings, {s.have ? 'on your profile' : 'not on your profile'}</span></b>
-          </li>
+          </a></li>
         ))}
       </ul>
       <div className="legend"><span><i className="k adv" />On your profile</span><span><i className="k gap" />Not on your profile</span></div>

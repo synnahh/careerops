@@ -46,18 +46,23 @@ export interface Application {
   notes: string | null;
   resumeVersionId: number | null;
   submittedAt: string | null;
+  nextStep: string | null;
+  nextStepAt: string | null;
   lastChangeAt: string;
   score: number | null;
   opportunity: JobFacts & { id: number };
 }
 export interface HistoryItem { id: number; toState: State; changedAt: string; reason: string | null }
 export interface Attention {
-  kind: 'offer' | 'review' | 'interview' | 'closing' | 'follow_up' | 'outreach' | 'match';
+  kind: 'offer' | 'review' | 'interview' | 'event' | 'closing' | 'follow_up' | 'outreach' | 'match';
   title: string;
   detail: string;
   view: 'pipeline' | 'opportunities' | 'outreach';
   id: number;
+  at?: string;
 }
+export interface Upcoming { kind: 'event' | 'closing' | 'match'; date: string; at?: string; title: string; detail: string; view: 'pipeline' | 'opportunities'; id: number }
+export interface Waiting { id: number; title: string; companyName: string; days: number }
 export interface FlowStage { key: string; label: string; reached: number; advanced: number; open: number; closed: number }
 export interface Dashboard {
   summary: {
@@ -72,6 +77,10 @@ export interface Dashboard {
   activeOpportunities: number;
   activeProfile: { id: number; name: string } | null;
   attention: Attention[];
+  upcoming: Upcoming[];
+  waiting: Waiting[];
+  followUpDays: number;
+  today: string;
   flow: FlowStage[];
   weekly: { weekStart: string; submitted: number; interviews: number }[];
   skillDemand: { name: string; have: boolean; postings: number }[];

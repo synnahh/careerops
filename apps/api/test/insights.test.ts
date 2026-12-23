@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { seedDemo } from '../src/demo.js';
-import { flowStages, medianDaysToReply, weekly, type ChangeRow } from '../src/insights.js';
+import { dashboard, daysUntil, flowStages, medianDaysToReply, weekly, type ChangeRow } from '../src/insights.js';
 import { mentions } from '../src/matching.js';
 import { testApp } from './helpers.js';
 
@@ -40,6 +40,54 @@ describe('insights', () => {
     expect(w.map((x) => x.submitted)).toEqual([1, 1, 0]);
     expect(medianDaysToReply(changes)).toBe(7);
     expect(medianDaysToReply([])).toBeNull();
+  });
+});
+
+describe('local time', () => {
+  it('counts days and weeks by the clock on this computer, not UTC', () => {
+    const tz = process.env.TZ;
+    process.env.TZ = 'Australia/Sydney';
+    try {
+      const mondayMorning = new Date('2026-12-20T22:00:00Z'); // 9 am Monday 21 December in Sydney, still Sunday in UTC
+      expect(daysUntil('2026-12-21', mondayMorning)).toBe(0);
+      const [last, current] = weekly([{ applicationId: 1, toState: 'SUBMITTED', changedAt: mondayMorning }], mondayMorning, 2);
+      expect([last!.submitted, current!.weekStart, current!.submitted]).toEqual([0, '2026-12-21', 1]);
+    } finally {
+      if (tz === undefined) delete process.env.TZ;
+      else process.env.TZ = tz;
+    }
+  });
+});
+
+describe('next steps, coming up and waiting', () => {
+  it('follows a dated next step from planned to past', async () => {
+    const { app, db } = await testApp();
+    const opp = (await app.inject({ method: 'POST', url: '/opportunities', payload: { title: 'Dev', companyName: 'Acme' } })).json();
+    const { id } = (await app.inject({ method: 'POST', url: '/applications', payload: { opportunityId: opp.id } })).json();
+    const move = (to: string) => app.inject({ method: 'POST', url: `/applications/${id}/transition`, payload: { to } });
+    for (const to of ['REVIEWING', 'SHORTLISTED', 'PREPARING', 'READY_FOR_REVIEW', 'SUBMITTED']) expect((await move(to)).statusCode).toBe(200);
+    const day = 86_400_000;
+    const plan = (payload: object) => app.inject({ method: 'PATCH', url: `/applications/${id}`, payload });
+    const at = new Date(Date.now() + 20 * day);
+    expect((await plan({ nextStepAt: 'soon' })).statusCode).toBe(400);
+    expect((await plan({ nextStep: 'Phone call', nextStepAt: at.toISOString() })).statusCode).toBe(200);
+
+    const kinds = (d: Awaited<ReturnType<typeof dashboard>>) => d.attention.map((a) => a.kind);
+    const far = await dashboard(db, new Date(at.getTime() - 16 * day));
+    expect(far.upcoming).toEqual([]); // outside two weeks
+    const planned = await dashboard(db, new Date(at.getTime() - 5 * day));
+    expect(planned.upcoming).toMatchObject([{ kind: 'event', title: 'Phone call', id }]);
+    expect(kinds(planned)).toEqual([]); // 15 days quiet, but a call is booked, so no follow-up nag
+    expect(planned.waiting).toMatchObject([{ id, days: 15 }]);
+    expect(kinds(await dashboard(db, new Date(at.getTime() - 60_000)))).toEqual(['event']);
+    expect(kinds(await dashboard(db, new Date(at.getTime() + 3 * day)))).toEqual(['follow_up']);
+
+    await move('INTERVIEWING');
+    const after = await dashboard(db, new Date(at.getTime() + 60_000));
+    expect(after.attention[0]).toMatchObject({ kind: 'interview', title: expect.stringMatching(/How did it go/) });
+    expect(after.waiting).toEqual([]);
+    await plan({ nextStep: null, nextStepAt: null });
+    expect((await dashboard(db, new Date(at.getTime() - day))).upcoming).toEqual([]);
   });
 });
 

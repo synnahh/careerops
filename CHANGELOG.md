@@ -2,6 +2,19 @@
 
 Newest first. Dates are when the work was committed.
 
+## 2026-12-23: a dashboard that tells you what to do next
+- **Needs you** leads, with the most urgent item as one clear starting point. It also asks how an interview went once it's over.
+- **Next two weeks:** interviews, reminders and closing dates on a 14-day strip and list.
+- **Waiting to hear back:** how long each application has been quiet, against how long replies usually take you.
+- Weekly chart shows interviews beside applications sent. Click a skill to see the postings that mention it.
+- **Next step and date** on every application (migration `0002_next_step`, adds two empty columns). Older backups still restore.
+- The page refreshes when you come back to a tab left open.
+
+**Fixes**
+- "Today" and "this week" were worked out in UTC. In Sydney, closing dates read a day too far away until late morning, and Monday-morning applications counted in the week before.
+- An application ready for review now warns when its posting is about to close.
+- Template letters claimed Java for JavaScript jobs. Skills now match whole words.
+
 ## 2026-12-22: outreach locking and tests
 - Outreach changes now run one at a time. Two sends at the same moment can no longer both pass the daily limit, and an edit can't slip in under an approval.
 - `npm run test:e2e` in `apps/web`: 5 browser tests of the main flows, using the installed Chrome.

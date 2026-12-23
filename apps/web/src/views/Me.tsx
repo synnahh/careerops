@@ -2,7 +2,7 @@ import { Download, Plus, Upload, X } from 'lucide-react';
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Field, Loading, Modal, Segmented, useAction } from '../components/ui';
 import { API_URL, send, useLoad } from '../lib/api';
-import { capital, plural, shortDate } from '../lib/format';
+import { capital, plural, shortDate, skillName } from '../lib/format';
 import { LEVELS, type Dashboard, type Level, type Me as MeData, type Proficiency, type Resume, type Skill } from '../lib/types';
 
 const PROFICIENCY: { value: Proficiency; label: string }[] = [
@@ -72,7 +72,7 @@ function Skills({ me }: { me: MeData }) {
       <ul className="skill-list">
         {me.skills.map((k) => (
           <li key={k.name}>
-            <b>{k.name}</b>
+            <b>{skillName(k.name)}</b>
             <Segmented label={`${k.name} level`} value={k.proficiency} options={PROFICIENCY} onChange={(proficiency) => void save(me.skills.map((x) => (x.name === k.name ? { ...x, proficiency } : x)), `${k.name} updated`)} />
             <button className="icon" aria-label={`Remove ${k.name}`} disabled={busy} onClick={() => void save(me.skills.filter((x) => x.name !== k.name), `${k.name} removed`)}><X size={16} /></button>
           </li>
@@ -82,7 +82,7 @@ function Skills({ me }: { me: MeData }) {
         <>
           <h3>In demand, not on your profile</h3>
           <p className="sub">Add one only if you can back it up in an interview.</p>
-          <p className="chips">{wanted.map((k) => <button key={k.name} className="chip gap" disabled={busy} onClick={() => void add(k.name)}><Plus size={13} aria-hidden="true" />{k.name}<span>{plural(k.postings, 'posting')}</span></button>)}</p>
+          <p className="chips">{wanted.map((k) => <button key={k.name} className="chip gap" disabled={busy} onClick={() => void add(k.name)}><Plus size={13} aria-hidden="true" />{skillName(k.name)}<span>{plural(k.postings, 'posting')}</span></button>)}</p>
         </>
       )}
     </section>

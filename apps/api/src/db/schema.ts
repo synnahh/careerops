@@ -228,6 +228,9 @@ export const application = pgTable(
     notes: text('notes'),
     externalRef: text('external_ref'),
     submittedAt: timestamp('submitted_at', { withTimezone: true }),
+    // The next dated thing: an interview, a call, a reminder to follow up.
+    nextStep: text('next_step'),
+    nextStepAt: timestamp('next_step_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

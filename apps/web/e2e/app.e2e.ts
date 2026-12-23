@@ -21,6 +21,63 @@ test('every page loads', async ({ page }) => {
   }
 });
 
+test('each skill count opens exactly that many postings', async ({ page }) => {
+  await page.goto('/#/dashboard');
+  const rows = page.locator('.skills .hbars a');
+  await rows.first().waitFor();
+  const counts = await rows.evaluateAll((as) => as.map((a) => [a.getAttribute('href')!, parseInt(a.querySelector('b')!.textContent!)] as const));
+  expect(counts.length).toBeGreaterThan(3);
+  for (const [link, n] of counts) {
+    await page.goto(`/${link}`);
+    await expect(page.locator('.active-filter')).toBeVisible();
+    await expect(page.locator('.rows > li')).toHaveCount(n);
+  }
+  await page.locator('.active-filter a').click();
+  await expect(page.locator('.active-filter')).toHaveCount(0);
+});
+
+test('an interview date reaches the dashboard', async ({ page }) => {
+  await page.goto('/#/pipeline');
+  await page.locator('.card', { hasText: 'Northline Rail' }).click();
+  const drawer = page.getByRole('dialog');
+  const at = new Date(Date.now() + 2 * 86_400_000);
+  const local = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}T09:30`;
+  // Hold back the first save, so it would land last if saves could overtake each other.
+  let held = false;
+  let landed = 0;
+  page.on('response', (res) => { if (res.request().method() === 'PATCH') landed++; });
+  await page.route('**/applications/*', async (route) => {
+    if (route.request().method() === 'PATCH' && !held) {
+      held = true;
+      await new Promise((r) => setTimeout(r, 600));
+    }
+    await route.continue();
+  });
+  await drawer.getByLabel('Next step').fill('Panel interview');
+  await drawer.getByLabel('When', { exact: true }).fill(local);
+  // The date box stays inside the drawer (measured together, as the drawer slides in).
+  const spill = await drawer.evaluate((d) => d.querySelector('input[type=datetime-local]')!.getBoundingClientRect().right - d.querySelector('textarea')!.getBoundingClientRect().right);
+  expect(spill).toBeLessThanOrEqual(1);
+  await page.keyboard.press('Escape'); // closing saves too
+  await expect(drawer).toHaveCount(0);
+  await page.goto('/#/dashboard');
+  await expect.poll(() => landed).toBe(2);
+  await page.reload();
+  await expect(page).toHaveURL(/dashboard$/); // a slow save must not pull you back to the pipeline
+  await expect(page.locator('.upcoming li', { hasText: 'Panel interview' })).toContainText('9:30');
+});
+
+test('the dashboard fits a phone, and a new user gets a clear start', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto('/#/dashboard');
+  await expect(page.locator('.lead')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await page.route('http://localhost:3183/**', (route) => route.continue({ url: route.request().url().replace(':3183', ':3184') }));
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Welcome to CareerOps' })).toBeVisible();
+  await expect(page.getByText('Set up in three steps')).toBeVisible();
+});
+
 test('dismiss a posting, find it, restore it', async ({ page }) => {
   await page.goto('/#/opportunities');
   await page.getByLabel('Hide tracked').check();

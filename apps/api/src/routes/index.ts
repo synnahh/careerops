@@ -396,7 +396,11 @@ export async function registerRoutes(app: FastifyInstance, db: Db, llm: LlmConfi
   });
   app.patch('/applications/:id', async (req) => {
     const { id: aid } = idParam.parse(req.params);
-    const b = z.object({ notes: note, priority: z.number().int().min(-1000).max(1000).nullish(), externalRef: optionalShort, resumeVersionId: id.nullish() }).parse(req.body);
+    const b = z.object({
+      notes: note, priority: z.number().int().min(-1000).max(1000).nullish(), externalRef: optionalShort, resumeVersionId: id.nullish(),
+      nextStep: optionalShort,
+      nextStepAt: z.iso.datetime({ offset: true }).transform((v) => new Date(v)).nullish(),
+    }).parse(req.body);
     if (b.resumeVersionId) {
       const [r] = await db.select().from(s.resumeVersion).where(eq(s.resumeVersion.id, b.resumeVersionId));
       if (!r) throw new HttpError(404, 'Resume version not found');

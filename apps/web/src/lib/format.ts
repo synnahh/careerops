@@ -56,3 +56,40 @@ export const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undef
 export function safeUrl(url: string | null): string | null {
   return url && /^https?:\/\//i.test(url) ? url : null;
 }
+
+const time = (d: Date) => d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+const midnight = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+export function dayName(date: string, today: string): string {
+  const d = Math.round((Date.parse(date) - Date.parse(today)) / DAY);
+  if (d === 0) return 'Today';
+  if (d === 1) return 'Tomorrow';
+  return new Date(`${date}T00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+}
+// "Tomorrow at 10:00 am". Falls back to a plain date once it is more than a day away.
+export function when(iso: string, now = new Date()): string {
+  const at = new Date(iso);
+  const d = Math.round((midnight(at) - midnight(now)) / DAY);
+  const day = d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : d === -1 ? 'Yesterday' : at.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  return `${day} at ${time(at)}`;
+}
+export const midSentence = (s: string) => s.replace(/^(Today|Tomorrow|Yesterday)/, (w) => w.toLowerCase());
+// For <input type="datetime-local">, which wants local time with no zone.
+export function toLocalInput(iso: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+// Skills are stored in lower case. Show the ones people write a particular way.
+const SKILL_NAME: Record<string, string> = {
+  typescript: 'TypeScript', javascript: 'JavaScript', postgresql: 'PostgreSQL', mysql: 'MySQL', mongodb: 'MongoDB', graphql: 'GraphQL', sql: 'SQL', nosql: 'NoSQL',
+  aws: 'AWS', gcp: 'GCP', html: 'HTML', css: 'CSS', php: 'PHP', api: 'API', rest: 'REST', ci: 'CI', 'ci/cd': 'CI/CD', node: 'Node.js', 'node.js': 'Node.js', 'next.js': 'Next.js', 'vue.js': 'Vue.js',
+  github: 'GitHub', gitlab: 'GitLab', devops: 'DevOps', fastapi: 'FastAPI', 'c#': 'C#', 'c++': 'C++', '.net': '.NET', ios: 'iOS', qa: 'QA', ui: 'UI', ux: 'UX',
+};
+export const skillName = (s: string) => SKILL_NAME[s.toLowerCase()] ?? capital(s);
+
+// Same whole-word rule the API scores with (apps/api/src/matching.ts), so counts agree.
+export function mentions(text: string, term: string): boolean {
+  const t = term.trim().toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return t !== '' && new RegExp(`(?<![a-z0-9+#])${t}s?(?![a-z0-9+#])`).test(text.toLowerCase());
+}

@@ -2,14 +2,16 @@ import { useEffect, useState } from 'react';
 
 export const VIEWS = ['dashboard', 'opportunities', 'pipeline', 'searches', 'outreach', 'me'] as const;
 export type View = (typeof VIEWS)[number];
-export interface Route { view: View; id: number | null }
+export interface Route { view: View; id: number | null; skill?: string }
 
 export function parseRoute(hash: string): Route {
-  const [view, id] = hash.replace(/^#\/?/, '').split('/');
+  const [path = '', query] = hash.replace(/^#\/?/, '').split('?');
+  const [view, id] = path.split('/');
+  const skill = new URLSearchParams(query).get('skill')?.trim();
   const n = Number(id);
-  return { view: VIEWS.find((v) => v === view) ?? 'dashboard', id: id && Number.isInteger(n) && n > 0 ? n : null };
+  return { view: VIEWS.find((v) => v === view) ?? 'dashboard', id: id && Number.isInteger(n) && n > 0 ? n : null, ...(skill ? { skill } : {}) };
 }
-export const href = (view: View, id?: number | null) => `#/${view}${id ? `/${id}` : ''}`;
+export const href = (view: View, id?: number | null, skill?: string) => `#/${view}${id ? `/${id}` : ''}${skill ? `?skill=${encodeURIComponent(skill)}` : ''}`;
 export const go = (view: View, id?: number | null) => {
   window.location.hash = href(view, id);
 };

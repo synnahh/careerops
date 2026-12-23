@@ -36,6 +36,16 @@ describe('backup and restore', () => {
     expect((await app.inject({ method: 'GET', url: '/dashboard' })).statusCode).toBe(200);
   });
 
+  it('still restores backups made before next steps existed', async () => {
+    const backup = await demoBackup();
+    for (const a of backup.tables.application) {
+      delete a.nextStep;
+      delete a.nextStepAt;
+    }
+    const { app } = await testApp();
+    expect((await app.inject({ method: 'POST', url: '/import', payload: backup })).statusCode).toBe(200);
+  });
+
   it('never overwrites: refuses when any data exists', async () => {
     const backup = await demoBackup();
     const { app } = await testApp();

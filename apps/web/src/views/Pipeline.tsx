@@ -1,8 +1,8 @@
-import { Copy, ExternalLink, Sparkles } from 'lucide-react';
+import { Copy, ExternalLink, FileText } from 'lucide-react';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { Empty, Field, Loading, Modal, Score, useAction, useToast } from '../components/ui';
 import { request, send, useLoad } from '../lib/api';
-import { ago, CLOSED_STATES, closing, isClosed, mainStep, place, plural, safeUrl, salary, shortDate, STATE_LABEL, STEP_LABEL } from '../lib/format';
+import { ago, CLOSED_STATES, closing, isClosed, mainStep, place, plural, safeUrl, salary, shortDate, STATE_LABEL, STEP_LABEL, toLocalInput, when } from '../lib/format';
 import { go, href } from '../lib/route';
 import type { Application, HistoryItem, Meta, Resume, State } from '../lib/types';
 
@@ -41,7 +41,7 @@ function Drafting({ app }: { app: Application }) {
       </p>
       <div className="actions">
         {DRAFTS.map(([kind, label]) => (
-          <button key={kind} disabled={busy} onClick={() => void write(kind)}><Sparkles size={15} aria-hidden="true" />{label}</button>
+          <button key={kind} disabled={busy} onClick={() => void write(kind)}><FileText size={15} aria-hidden="true" />{label}</button>
         ))}
       </div>
       {busy && <p className="sub" role="status">Writing</p>}
@@ -71,6 +71,28 @@ function ApplicationDrawer({ app, transitions }: { app: Application; transitions
     if (!ok) saved.current = before;
     return ok;
   };
+  const [step, setStep] = useState(app.nextStep ?? '');
+  const [stepAt, setStepAt] = useState(toLocalInput(app.nextStepAt));
+  const savedPlan = useRef(`${app.nextStep ?? ''}|${toLocalInput(app.nextStepAt)}`);
+  // Leaving one box and closing the drawer can save twice in a moment. In order, so the newest always wins.
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
+  const savePlan = async (what = step, at = stepAt) => {
+    const plan = `${what.trim()}|${at}`;
+    if (plan === savedPlan.current) return true;
+    const before = savedPlan.current;
+    savedPlan.current = plan;
+    const body = { nextStep: what.trim() || null, nextStepAt: at ? new Date(at).toISOString() : null };
+    const result = saving.current.then(() => run(() => send('PATCH', `/applications/${app.id}`, body), at ? 'Date saved. It shows on your dashboard' : 'Saved'));
+    saving.current = result;
+    const ok = await result;
+    if (!ok) savedPlan.current = before;
+    return ok;
+  };
+  const close = async () => {
+    const saved = await Promise.all([saveNotes(), savePlan()]);
+    // The user may have moved on while a slow save finished. Don't pull them back.
+    if (saved.every(Boolean) && window.location.hash === href('pipeline', app.id)) go('pipeline');
+  };
   const allowed = transitions[app.state];
   const main = mainStep(app.state, allowed);
   const others = allowed.filter((s) => s !== main);
@@ -81,7 +103,7 @@ function ApplicationDrawer({ app, transitions }: { app: Application; transitions
   const finish = (to: State) => run(() => move(app.id, to), `Marked as ${STATE_LABEL[to].toLowerCase()}`).then(() => setConfirm(null));
 
   return (
-    <Modal kind="drawer" title={o.title} head={<p>{o.companyName}</p>} onClose={() => void saveNotes().then((ok) => ok && go('pipeline'))}>
+    <Modal kind="drawer" title={o.title} head={<p>{o.companyName}</p>} onClose={() => void close()}>
       <ul className="facts">
         <li className="state">{STATE_LABEL[app.state]}</li>
         {place(o) && <li>{place(o)}</li>}
@@ -113,6 +135,13 @@ function ApplicationDrawer({ app, transitions }: { app: Application; transitions
         {url && <a href={url} target="_blank" rel="noopener noreferrer">Posting <ExternalLink size={13} aria-hidden="true" /></a>}
       </div>
       <section className="form">
+        {!isClosed(app.state) && (
+          <div className="two">
+            <Field label="Next step"><input maxLength={200} value={step} placeholder={app.state === 'INTERVIEWING' ? 'Technical interview' : 'Call the recruiter'} onChange={(e) => setStep(e.target.value)} onBlur={() => void savePlan()} /></Field>
+            <Field label="When"><input type="datetime-local" value={stepAt} onChange={(e) => setStepAt(e.target.value)} onBlur={() => void savePlan()} /></Field>
+          </div>
+        )}
+        {!isClosed(app.state) && (step || stepAt) && <button type="button" className="link" onClick={() => { setStep(''); setStepAt(''); void savePlan('', ''); }}>Clear next step</button>}
         <Field label="Notes" hint="Saved when you leave the box">
           <textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => void saveNotes()} />
         </Field>
@@ -144,6 +173,7 @@ function ApplicationDrawer({ app, transitions }: { app: Application; transitions
 
 function CardNote({ app }: { app: Application }) {
   if (isClosed(app.state)) return <small>{STATE_LABEL[app.state]} {ago(app.lastChangeAt)}</small>;
+  if (app.nextStepAt && Date.parse(app.nextStepAt) > Date.now()) return <small className="next"><b>{app.nextStep ?? 'Next step'}</b> {when(app.nextStepAt)}</small>;
   const c = ['SUBMITTED', 'INTERVIEWING', 'OFFER'].includes(app.state) ? null : closing(app.opportunity.closingDate);
   return <small>{c?.soon ? <em className="soon">{c.text}</em> : `Here since ${shortDate(app.lastChangeAt)}`}</small>;
 }

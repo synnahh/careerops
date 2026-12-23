@@ -31,6 +31,15 @@ export async function request<T>(path: string, init: { method?: string; body?: u
 }
 
 const listeners = new Set<() => void>();
+// Days pass while a tab sits open. Refresh when the user comes back to it.
+const STALE_MS = 60_000;
+let hiddenAt = 0;
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) hiddenAt = Date.now();
+    else if (hiddenAt && Date.now() - hiddenAt > STALE_MS) listeners.forEach((l) => l());
+  });
+}
 
 export function useLoad<T>(path: string | null) {
   const [state, setState] = useState<{ path: string | null; data: T | null; error: string | null }>({ path, data: null, error: null });

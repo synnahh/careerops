@@ -37,7 +37,7 @@ function useTheme() {
 }
 
 function Shell() {
-  const { view, id } = useRoute();
+  const { view, id, skill } = useRoute();
   const { dark, toggle } = useTheme();
   const { data: meta } = useLoad<Meta>('/meta');
   const { data: dash } = useLoad<DashboardData>('/dashboard');
@@ -103,7 +103,7 @@ function Shell() {
       </header>
       <main id="main" tabIndex={-1} className={`view-${view}`}>
         {view === 'dashboard' && <Dashboard />}
-        {view === 'opportunities' && <Opportunities id={id} />}
+        {view === 'opportunities' && <Opportunities id={id} skill={skill} />}
         {view === 'pipeline' && <Pipeline id={id} />}
         {view === 'searches' && <Searches id={id} />}
         {view === 'outreach' && <Outreach />}

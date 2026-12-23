@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { filterCommands } from '../components/CommandPalette';
 import { layoutFlow } from './flow';
-import { ago, closing, mainStep, place, safeUrl, salary } from './format';
-import { parseRoute } from './route';
+import { ago, closing, dayName, mainStep, mentions, place, safeUrl, salary, toLocalInput } from './format';
+import { href, parseRoute } from './route';
 import type { FlowStage } from './types';
 
 describe('routes', () => {
@@ -11,6 +11,7 @@ describe('routes', () => {
     expect(parseRoute('#/me')).toEqual({ view: 'me', id: null });
     expect(parseRoute('#/nope/x')).toEqual({ view: 'dashboard', id: null });
     expect(parseRoute('#/pipeline/-1').id).toBeNull();
+    expect(parseRoute(href('opportunities', 3, 'c++ & c#'))).toEqual({ view: 'opportunities', id: 3, skill: 'c++ & c#' });
   });
 });
 
@@ -32,6 +33,15 @@ describe('format', () => {
     expect(closing('2026-12-26', now)).toEqual({ text: 'Closes in 10 days', soon: false });
     expect(closing('2026-12-15', now)?.text).toBe('Closed');
     expect(ago('2026-12-14T00:00:00Z', Date.parse('2026-12-16T01:00:00Z'))).toBe('2 days ago');
+  });
+  it('round-trips a date field and names nearby days', () => {
+    expect(new Date(toLocalInput('2026-12-24T00:30:00Z')).toISOString()).toBe('2026-12-24T00:30:00.000Z');
+    expect([dayName('2026-12-23', '2026-12-23'), dayName('2026-12-24', '2026-12-23')]).toEqual(['Today', 'Tomorrow']);
+  });
+  it('matches skills as whole words, like the API', () => {
+    expect(mentions('JavaScript and PostgreSQL', 'java')).toBe(false);
+    expect(mentions('JavaScript and PostgreSQL', 'sql')).toBe(false);
+    expect(mentions('C++ and SQL', 'c++')).toBe(true);
   });
   it('picks the natural next step', () => {
     expect(mainStep('READY_FOR_REVIEW', ['SUBMITTED', 'PREPARING', 'WITHDRAWN'])).toBe('SUBMITTED');

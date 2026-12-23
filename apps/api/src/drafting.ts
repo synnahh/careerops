@@ -1,5 +1,7 @@
 // Drafting help. A template always works; a local Ollama model is used only if
 // configured. Output is only ever text for the user to edit: nothing is sent.
+import { mentions } from './matching.js';
+
 export type DraftKind = 'outreach' | 'cover_letter' | 'interview_prep';
 
 export interface DraftContext {
@@ -18,7 +20,7 @@ export interface LlmConfig {
 
 export function relevantSkills(ctx: Pick<DraftContext, 'skills' | 'description' | 'jobTitle'>): string[] {
   const text = `${ctx.jobTitle} ${ctx.description}`.toLowerCase();
-  return ctx.skills.filter((k) => text.includes(k.toLowerCase()));
+  return ctx.skills.filter((k) => mentions(text, k));
 }
 
 export function template(kind: DraftKind, ctx: DraftContext): string {

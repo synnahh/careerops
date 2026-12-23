@@ -40,7 +40,7 @@ To use Supabase or another Postgres instead: set `DATABASE_URL` in `apps/api/.en
 
 ## ✨ What's in the app
 
-- **Dashboard:** what needs you today, where applications go, weekly pace, skills employers ask for, and which resume or search gets interviews.
+- **Dashboard:** what needs you now, the next two weeks, who's gone quiet, where applications go, weekly pace, skills employers ask for, and which resume or search gets interviews.
 - **Opportunities:** ranked postings with the reason for every score.
 - **Pipeline:** drag a card between stages. Only allowed moves accept a drop, and closing asks first.
 - **Searches:** change keywords or weights and watch the ranking update before you save.

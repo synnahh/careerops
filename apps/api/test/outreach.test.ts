@@ -64,6 +64,8 @@ describe('drafting + resumes', () => {
     const r = await draft('cover_letter', dctx, { url: 'http://127.0.0.1:11434' });
     expect(r.source).toBe('template');
     expect(r.text).toContain('includes react.');
+    // Whole words only: a JavaScript job must not make you claim Java.
+    expect((await draft('cover_letter', { ...dctx, skills: ['java', 'react'], description: 'JavaScript and React' }, { url: '' })).text).toContain('includes react.');
   });
 
   it('uses Ollama when configured and falls back if it fails', async () => {

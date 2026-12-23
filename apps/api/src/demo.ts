@@ -3,6 +3,7 @@ import type { ApplicationState } from './applicationState.js';
 import * as s from './db/schema.js';
 import type { Db } from './db/types.js';
 import type { Level } from './matching.js';
+import { localDate } from './insights.js';
 import { rescore } from './services.js';
 
 const DAY = 86_400_000;
@@ -22,6 +23,7 @@ interface Demo {
   path?: Step[];
   resume?: 0 | 1;
   notes?: string;
+  next?: [string, number, number]; // what, days from now, hour
 }
 
 const upTo = (state: ApplicationState, days: number[]): Step[] => {
@@ -30,9 +32,9 @@ const upTo = (state: ApplicationState, days: number[]): Step[] => {
 };
 
 const JOBS: Demo[] = [
-  { title: 'Graduate Software Engineer', company: 'Tidewater Labs', loc: 'Sydney NSW', mode: 'hybrid', pay: [82000, 92000], level: 'graduate', posted: 38, text: 'TypeScript, React and Node services on PostgreSQL. You will ship features in your first month with a mentor.', path: upTo('OFFER', [36, 35, 34, 33, 31, 30, 17, 1]), resume: 1, notes: 'Offer call went well. Ask about the learning budget and start date.' },
-  { title: 'Junior Full Stack Developer', company: 'Paperbark Health', loc: 'Sydney NSW', mode: 'hybrid', pay: [78000, 88000], level: 'junior', posted: 25, text: 'React and TypeScript front end, Node API, PostgreSQL. Testing culture and CI matter to us.', path: upTo('INTERVIEWING', [23, 22, 21, 19, 18, 17, 3]), resume: 1, notes: 'Technical interview: pair programming on a small React app.' },
-  { title: 'Associate Engineer, Platform', company: 'Northline Rail', loc: 'Sydney NSW', mode: 'onsite', pay: [85000, 95000], level: 'graduate', posted: 30, text: 'Python and Docker tooling, AWS deployments, Linux.', path: upTo('INTERVIEWING', [28, 27, 26, 25, 23, 22, 6]), resume: 0 },
+  { title: 'Graduate Software Engineer', company: 'Tidewater Labs', loc: 'Sydney NSW', mode: 'hybrid', pay: [82000, 92000], level: 'graduate', posted: 38, text: 'TypeScript, React and Node services on PostgreSQL. You will ship features in your first month with a mentor.', path: upTo('OFFER', [36, 35, 34, 33, 31, 30, 17, 1]), resume: 1, notes: 'Offer call went well. Ask about the learning budget and start date.', next: ['Reply to the offer', 3, 17] },
+  { title: 'Junior Full Stack Developer', company: 'Paperbark Health', loc: 'Sydney NSW', mode: 'hybrid', pay: [78000, 88000], level: 'junior', posted: 25, text: 'React and TypeScript front end, Node API, PostgreSQL. Testing culture and CI matter to us.', path: upTo('INTERVIEWING', [23, 22, 21, 19, 18, 17, 3]), resume: 1, notes: 'Technical interview: pair programming on a small React app.', next: ['Technical interview', 1, 10] },
+  { title: 'Associate Engineer, Platform', company: 'Northline Rail', loc: 'Sydney NSW', mode: 'onsite', pay: [85000, 95000], level: 'graduate', posted: 30, text: 'Python and Docker tooling, AWS deployments, Linux.', path: upTo('INTERVIEWING', [28, 27, 26, 25, 23, 22, 6]), resume: 0, next: ['Phone interview', -1, 14] },
   { title: 'Graduate Developer Program', company: 'Kestrel Mutual', loc: 'Sydney NSW', mode: 'hybrid', pay: [76000, 80000], level: 'graduate', posted: 40, text: 'Rotations across web, data and cloud. Java, SQL and TypeScript.', path: upTo('SUBMITTED', [37, 36, 35, 30, 27, 26]), resume: 0 },
   { title: 'Frontend Developer', company: 'Lumen & Oak', loc: 'Remote, Australia', mode: 'remote', pay: [80000, 95000], level: 'junior', posted: 14, text: 'React, TypeScript, accessibility and design systems.', path: upTo('SUBMITTED', [12, 11, 10, 9, 8, 7]), resume: 1 },
   { title: 'Junior Web Engineer', company: 'Harbourside Tickets', loc: 'Sydney NSW', mode: 'hybrid', pay: [75000, 85000], level: 'junior', posted: 11, text: 'Node, React, PostgreSQL and Docker. High traffic on sale days.', path: upTo('SUBMITTED', [9, 8, 7, 5, 4, 3]), resume: 1 },
@@ -65,7 +67,7 @@ const SKILLS: [string, 'aware' | 'working' | 'proficient' | 'expert' | null][] =
 export async function seedDemo(db: Db, now = new Date()): Promise<void> {
   if ((await db.select().from(s.opportunity).limit(1)).length) return;
   const at = (daysAgo: number, order = 0) => new Date(now.getTime() - daysAgo * DAY - 3_600_000 + order * 60_000);
-  const date = (daysAgo: number) => new Date(now.getTime() - daysAgo * DAY).toISOString().slice(0, 10);
+  const date = (daysAgo: number) => localDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo));
 
   const [me] = await db.insert(s.candidateProfile).values({ displayName: 'Demo Candidate', locationBase: 'Sydney NSW', experienceLevel: 'graduate', headline: 'Graduate full stack developer' }).returning();
   for (const [name, proficiency] of SKILLS) {
@@ -107,6 +109,8 @@ export async function seedDemo(db: Db, now = new Date()): Promise<void> {
     const [a] = await db.insert(s.application).values({
       opportunityId: o!.id, searchProfileId: /cloud|platform/i.test(j.title) ? cloud : web, state: j.path.at(-1)![0],
       resumeVersionId: j.resume === undefined ? null : resumes[j.resume]!.id, notes: j.notes ?? null,
+      nextStep: j.next?.[0] ?? null,
+      nextStepAt: j.next ? new Date(now.getFullYear(), now.getMonth(), now.getDate() + j.next[1], j.next[2]) : null,
       submittedAt: submitted ? at(submitted[1]) : null, createdAt: at(j.path[0]![1]),
     }).returning();
     appIds.push(a!.id);

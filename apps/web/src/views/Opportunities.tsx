@@ -2,7 +2,7 @@ import { ArrowLeft, Check, ExternalLink, FileUp, Plus, RotateCcw, Search, X } fr
 import { useMemo, useState, type FormEvent } from 'react';
 import { Empty, Field, Loading, Modal, Score, useAction, useToast } from '../components/ui';
 import { send, useLoad } from '../lib/api';
-import { ago, capital, closing, MODE_LABEL, place, plural, safeUrl, salary, STATE_LABEL } from '../lib/format';
+import { ago, capital, closing, mentions, MODE_LABEL, place, plural, safeUrl, salary, skillName, STATE_LABEL } from '../lib/format';
 import { go, href } from '../lib/route';
 import { LEVELS, WORK_MODES, type Opportunity } from '../lib/types';
 
@@ -121,7 +121,7 @@ function FindJobs({ onClose }: { onClose: () => void }) {
   );
 }
 
-function Detail({ o }: { o: Opportunity }) {
+function Detail({ o, skill }: { o: Opportunity; skill?: string }) {
   const { run, busy } = useAction();
   const b = o.match?.breakdown;
   const url = safeUrl(o.postingUrl);
@@ -137,7 +137,7 @@ function Detail({ o }: { o: Opportunity }) {
   const dismissed = o.status === 'REMOVED';
   return (
     <article className="detail">
-      <a className="back" href={href('opportunities')}><ArrowLeft size={16} aria-hidden="true" />All opportunities</a>
+      <a className="back" href={href('opportunities', null, skill)}><ArrowLeft size={16} aria-hidden="true" />All opportunities</a>
       <header>
         <div><h2>{o.title}</h2><p>{o.companyName}</p></div>
         <Score value={o.match?.score ?? null} size={72} />
@@ -184,11 +184,11 @@ function Detail({ o }: { o: Opportunity }) {
             <div className="fit">
               <div>
                 <h4>You have</h4>
-                <p>{b.skills.have.map((k) => <span key={k} className="chip have">{k}</span>)}{!b.skills.have.length && 'None of the listed skills yet'}</p>
+                <p>{b.skills.have.map((k) => <span key={k} className="chip have">{skillName(k)}</span>)}{!b.skills.have.length && 'None of the listed skills yet'}</p>
               </div>
               <div>
                 <h4>To learn or address</h4>
-                <p>{b.skills.gaps.map((k) => <span key={k} className="chip gap">{k}</span>)}{!b.skills.gaps.length && 'No known gaps'}</p>
+                <p>{b.skills.gaps.map((k) => <span key={k} className="chip gap">{skillName(k)}</span>)}{!b.skills.gaps.length && 'No known gaps'}</p>
               </div>
             </div>
           )}
@@ -212,9 +212,9 @@ const SORTS: Record<Sort, (a: Opportunity, b: Opportunity) => number> = {
   closing: (a, b) => (a.closingDate ?? '9999').localeCompare(b.closingDate ?? '9999'),
 };
 
-export function Opportunities({ id }: { id: number | null }) {
+export function Opportunities({ id, skill }: { id: number | null; skill?: string }) {
   const [showDismissed, setShowDismissed] = useState(false);
-  const { data, error, reload } = useLoad<{ opportunities: Opportunity[] }>(showDismissed ? '/opportunities?status=REMOVED&includeExcluded=true' : '/opportunities');
+  const { data, error, reload } = useLoad<{ opportunities: Opportunity[] }>(showDismissed ? '/opportunities?status=REMOVED&includeExcluded=true' : skill ? '/opportunities?includeExcluded=true' : '/opportunities');
   const [q, setQ] = useState('');
   const [mode, setMode] = useState('');
   const [min, setMin] = useState(0);
@@ -228,12 +228,13 @@ export function Opportunities({ id }: { id: number | null }) {
       .filter(
         (o) =>
           (!needle || `${o.title} ${o.companyName} ${o.descriptionText ?? ''}`.toLowerCase().includes(needle)) &&
+          (!skill || mentions(`${o.title}\n${o.descriptionText ?? ''}`, skill)) &&
           (!mode || o.workMode === mode) &&
           (o.match?.score ?? 0) >= min &&
           !(hideTracked && o.application),
       )
       .sort(SORTS[sort]);
-  }, [data, q, mode, min, sort, hideTracked]);
+  }, [data, q, skill, mode, min, sort, hideTracked]);
 
   if (!data) return <Loading error={error} retry={reload} />;
   const all = data.opportunities;
@@ -244,6 +245,7 @@ export function Opportunities({ id }: { id: number | null }) {
     setMin(0);
     setHideTracked(false);
     setShowDismissed(false);
+    if (skill) go('opportunities');
   };
   return (
     <>
@@ -282,12 +284,13 @@ export function Opportunities({ id }: { id: number | null }) {
               <label className="check"><input type="checkbox" checked={hideTracked} onChange={(e) => setHideTracked(e.target.checked)} />Hide tracked</label>
               <label className="check"><input type="checkbox" checked={showDismissed} onChange={(e) => setShowDismissed(e.target.checked)} />Show dismissed</label>
             </div>
+            {skill && <p className="active-filter"><a className="chip have" href={href('opportunities')} aria-label={`Stop filtering by ${skillName(skill)}`}>Mentions {skillName(skill)}<X size={14} aria-hidden="true" /></a></p>}
             <ul className="rows">
               {list.map((o) => {
                 const c = closing(o.closingDate);
                 return (
                   <li key={o.id}>
-                    <a href={href('opportunities', o.id)} aria-current={selected?.id === o.id || undefined}>
+                    <a href={href('opportunities', o.id, skill)} aria-current={selected?.id === o.id || undefined}>
                       <Score value={o.match?.score ?? null} size={42} />
                       <span><b>{o.title}</b><small>{o.companyName}{place(o) && ` · ${place(o)}`}</small></span>
                       {o.application ? <em>{STATE_LABEL[o.application.state]}</em> : c?.soon && <em className="soon">{c.text}</em>}
@@ -301,7 +304,7 @@ export function Opportunities({ id }: { id: number | null }) {
               : <Empty title="Nothing matches these filters"><button onClick={clear}>Clear filters</button></Empty>)}
           </div>
           <div className="panel detail-pane">
-            {selected ? <Detail key={selected.id} o={selected} /> : (
+            {selected ? <Detail key={selected.id} o={selected} skill={skill} /> : (
               <Empty title={id ? 'That posting is no longer in your list' : 'Pick a posting to see why it scored'}>
                 {id && <a href={href('opportunities')}>All opportunities</a>}
               </Empty>
