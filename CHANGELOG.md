@@ -14,6 +14,8 @@ Newest first. Dates are when the work was committed.
 - "Today" and "this week" were worked out in UTC. In Sydney, closing dates read a day too far away until late morning, and Monday-morning applications counted in the week before.
 - An application ready for review now warns when its posting is about to close.
 - Template letters claimed Java for JavaScript jobs. Skills now match whole words.
+- If a save fails, the application panel stays open with your text in it. Escape used to hide it.
+- Notes and dates save in order, so an older save can't overwrite a newer one.
 
 ## 2026-12-22: outreach locking and tests
 - Outreach changes now run one at a time. Two sends at the same moment can no longer both pass the daily limit, and an edit can't slip in under an approval.

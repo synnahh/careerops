@@ -62,36 +62,36 @@ function ApplicationDrawer({ app, transitions }: { app: Application; transitions
   const { run, busy } = useAction();
   const [notes, setNotes] = useState(app.notes ?? '');
   const [confirm, setConfirm] = useState<State | null>(null);
-  const saved = useRef(app.notes ?? '');
-  const saveNotes = async () => {
-    if (notes === saved.current) return true;
-    const before = saved.current;
-    saved.current = notes; // set first: blur and close can both ask to save
-    const ok = await run(() => send('PATCH', `/applications/${app.id}`, { notes }), 'Notes saved');
-    if (!ok) saved.current = before;
-    return ok;
-  };
-  const [step, setStep] = useState(app.nextStep ?? '');
-  const [stepAt, setStepAt] = useState(toLocalInput(app.nextStepAt));
-  const savedPlan = useRef(`${app.nextStep ?? ''}|${toLocalInput(app.nextStepAt)}`);
   // Leaving one box and closing the drawer can save twice in a moment. In order, so the newest always wins.
   const saving = useRef<Promise<unknown>>(Promise.resolve());
-  const savePlan = async (what = step, at = stepAt) => {
-    const plan = `${what.trim()}|${at}`;
-    if (plan === savedPlan.current) return true;
-    const before = savedPlan.current;
-    savedPlan.current = plan;
-    const body = { nextStep: what.trim() || null, nextStepAt: at ? new Date(at).toISOString() : null };
-    const result = saving.current.then(() => run(() => send('PATCH', `/applications/${app.id}`, body), at ? 'Date saved. It shows on your dashboard' : 'Saved'));
+  const saveInOrder = (last: { current: string | null }, value: string, body: object, done: string) => {
+    if (value === last.current) return Promise.resolve(true);
+    last.current = value;
+    const result = saving.current.then(async () => {
+      const ok = await run(() => send('PATCH', `/applications/${app.id}`, body), done);
+      if (!ok) last.current = null; // not saved, so try again next time
+      return ok;
+    });
     saving.current = result;
-    const ok = await result;
-    if (!ok) savedPlan.current = before;
-    return ok;
+    return result;
   };
+  const savedNotes = useRef<string | null>(app.notes ?? '');
+  const saveNotes = () => saveInOrder(savedNotes, notes, { notes }, 'Notes saved');
+  const [step, setStep] = useState(app.nextStep ?? '');
+  const [stepAt, setStepAt] = useState(toLocalInput(app.nextStepAt));
+  const savedPlan = useRef<string | null>(`${app.nextStep ?? ''}|${toLocalInput(app.nextStepAt)}`);
+  const savePlan = (what = step, at = stepAt) =>
+    saveInOrder(
+      savedPlan,
+      `${what.trim()}|${at}`,
+      { nextStep: what.trim() || null, nextStepAt: at ? new Date(at).toISOString() : null },
+      at ? 'Date saved. It shows on your dashboard' : 'Saved',
+    );
   const close = async () => {
-    const saved = await Promise.all([saveNotes(), savePlan()]);
+    await saving.current; // a save already under way may fail, and then needs another try
+    const ok = await Promise.all([saveNotes(), savePlan()]);
     // The user may have moved on while a slow save finished. Don't pull them back.
-    if (saved.every(Boolean) && window.location.hash === href('pipeline', app.id)) go('pipeline');
+    if (ok.every(Boolean) && window.location.hash === href('pipeline', app.id)) go('pipeline');
   };
   const allowed = transitions[app.state];
   const main = mainStep(app.state, allowed);

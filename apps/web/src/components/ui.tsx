@@ -75,6 +75,9 @@ export function Modal({ title, onClose, children, kind = 'dialog', head }: { tit
         e.preventDefault();
         onClose();
       }}
+      // Chrome closes a dialog on a second Escape even when we said no. Until the owner removes it, it stays:
+      // a save may have failed, and the text is still in there.
+      onClose={() => ref.current && !ref.current.open && ref.current.showModal()}
       onMouseDown={(e) => e.target === ref.current && onClose()}
     >
       <div className="modal-body">

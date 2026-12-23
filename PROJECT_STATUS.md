@@ -22,7 +22,7 @@ A working single-user app for running a job search: find and score postings, mov
 | Supabase / hosted Postgres | Tests written for a real Postgres 17 server, run in CI. Supabase itself untested | CI only |
 | Login | Not built (by design so far) | — |
 
-Checks on the last commit: API 59 tests (plus 2 that need a Postgres server and run in CI), web 10 tests, 8 browser tests, lint, types and build all pass. `npm audit`: 0 in both apps, dev tools included.
+Checks on the last commit: API 59 tests (plus 2 that need a Postgres server and run in CI), web 10 tests, 10 browser tests, lint, types and build all pass. `npm audit`: 0 in both apps, dev tools included.
 
 ## Roadmap
 

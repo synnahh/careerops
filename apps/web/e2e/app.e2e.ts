@@ -142,3 +142,46 @@ test('download a backup and restore it into an empty CareerOps', async ({ page }
   await expect(page.getByText('Backup restored')).toBeVisible();
   await expect(page.getByLabel('Name')).toHaveValue('Demo Candidate');
 });
+
+test('a failed save keeps the panel open and your text in it', async ({ page }) => {
+  await page.goto('/#/pipeline');
+  await page.locator('.card', { hasText: 'Quill Studio' }).click();
+  const notes = page.getByRole('dialog').getByLabel('Notes');
+  await page.route('**/applications/*', (route) => (route.request().method() === 'PATCH' ? route.abort() : route.continue()));
+  await notes.fill('Ask who reviews the code');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape'); // Chrome closes a dialog on the second press whatever the page says
+  await expect(page.getByText(/Can't reach the CareerOps API/).first()).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(notes).toBeVisible();
+  await expect(notes).toHaveValue('Ask who reviews the code');
+
+  await page.unroute('**/applications/*');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.locator('.card', { hasText: 'Quill Studio' }).click();
+  await expect(notes).toHaveValue('Ask who reviews the code');
+});
+
+test('the newest notes win when saves overlap', async ({ page }) => {
+  await page.goto('/#/pipeline');
+  await page.locator('.card', { hasText: 'Bluegum Tools' }).click();
+  const drawer = page.getByRole('dialog');
+  let held = false;
+  let landed = 0;
+  page.on('response', (res) => { if (res.request().method() === 'PATCH') landed++; });
+  await page.route('**/applications/*', async (route) => {
+    if (route.request().method() === 'PATCH' && !held) {
+      held = true;
+      await new Promise((r) => setTimeout(r, 600));
+    }
+    await route.continue();
+  });
+  await drawer.getByLabel('Notes').fill('First thought');
+  await drawer.getByLabel('Next step').focus();
+  await drawer.getByLabel('Notes').fill('Better thought');
+  await drawer.getByLabel('Next step').focus();
+  await expect.poll(() => landed).toBe(2);
+  await page.reload();
+  await expect(drawer.getByLabel('Notes')).toHaveValue('Better thought');
+});
