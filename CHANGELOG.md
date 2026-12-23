@@ -2,6 +2,12 @@
 
 Newest first. Dates are when the work was committed.
 
+## 2026-12-23: Australian job search
+- **Find jobs searches Adzuna** for Australian postings: what and where, or leave "what" empty to use the words in your active search. Newest 50 from the last 30 days, within 50 km.
+- Needs a free Adzuna key in `apps/api/.env`. Find jobs shows the steps until one is set. Built and tested with sample data; not yet run with a real key.
+- Pay that Adzuna only guessed is labelled as an estimate and never counts towards the score.
+- Graduate, junior and senior roles are recognised from a clear job title, so the level part of the score works for searched jobs.
+
 ## 2026-12-23: a dashboard that tells you what to do next
 - **Needs you** leads, with the most urgent item as one clear starting point. It also asks how an interview went once it's over.
 - **Next two weeks:** interviews, reminders and closing dates on a 14-day strip and list.

@@ -22,6 +22,8 @@ DISCOVER  →  MATCH  →  APPLY  →  REACH OUT  →  MEASURE
 
 Drafting uses a plain template by default. Set `OLLAMA_MODEL` in `apps/api/.env` to rewrite drafts with a local model. CareerOps never sends messages or submits applications.
 
+Australian job search uses [Adzuna](https://www.adzuna.com.au) and needs a free key: [register](https://developer.adzuna.com/signup), then set `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` in `apps/api/.env`. The demo never uses it.
+
 ## ▶️ Run it
 
 ```bash
@@ -41,7 +43,7 @@ To use Supabase or another Postgres instead: set `DATABASE_URL` in `apps/api/.en
 ## ✨ What's in the app
 
 - **Dashboard:** what needs you now, the next two weeks, who's gone quiet, where applications go, weekly pace, skills employers ask for, and which resume or search gets interviews.
-- **Opportunities:** ranked postings with the reason for every score.
+- **Opportunities:** ranked postings with the reason for every score. Search Australian jobs (Adzuna) and remote jobs (Remotive), import a file, or add one by hand.
 - **Pipeline:** drag a card between stages. Only allowed moves accept a drop, and closing asks first.
 - **Searches:** change keywords or weights and watch the ranking update before you save.
 - **Outreach:** approve, send yourself, mark as sent.

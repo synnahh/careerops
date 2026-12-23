@@ -45,7 +45,7 @@ describe('database errors after the drizzle 0.45 upgrade', () => {
 describe('job board data is untrusted', () => {
   it('skips malformed jobs, caps fields and drops unsafe links', async () => {
     const { app, db } = await testApp();
-    const result = await runDiscovery(db, 'remotive', undefined, feed([
+    const result = await runDiscovery(db, 'remotive', {}, feed([
       { id: 1, url: 'javascript:alert(1)', title: 'Dev', company_name: 'Co', publication_date: '2026-12-01T00:00:00' },
       { id: 2, url: 'https://r.example/2', title: '', company_name: 'Co' },
       { id: 3, url: 'https://r.example/3', company_name: 'No title' },
@@ -64,9 +64,9 @@ describe('job board data is untrusted', () => {
   it('reports an unreachable or strange source as 502, not a crash', async () => {
     const { db } = await testApp();
     const down = (async () => { throw new TypeError('fetch failed'); }) as unknown as typeof fetch;
-    await expect(runDiscovery(db, 'remotive', undefined, down)).rejects.toMatchObject({ statusCode: 502 });
+    await expect(runDiscovery(db, 'remotive', {}, down)).rejects.toMatchObject({ statusCode: 502 });
     const odd = (async () => new Response('<html>maintenance</html>')) as unknown as typeof fetch;
-    await expect(runDiscovery(db, 'remotive', undefined, odd)).rejects.toMatchObject({ statusCode: 502 });
+    await expect(runDiscovery(db, 'remotive', {}, odd)).rejects.toMatchObject({ statusCode: 502 });
   });
 
   it('passes a timeout to the source request', async () => {
@@ -76,7 +76,7 @@ describe('job board data is untrusted', () => {
       signal = init?.signal ?? undefined;
       return new Response(JSON.stringify({ jobs: [] }));
     }) as unknown as typeof fetch;
-    await runDiscovery(db, 'remotive', undefined, spy);
+    await runDiscovery(db, 'remotive', {}, spy);
     expect(signal).toBeInstanceOf(AbortSignal);
   });
 });
@@ -85,10 +85,10 @@ describe('your data', () => {
   it('keeps a dismissed posting dismissed when discovery sees it again, until restored', async () => {
     const { app, db } = await testApp();
     const jobs = [{ id: 9, url: 'https://r.example/9', title: 'Dev', company_name: 'Co' }];
-    await runDiscovery(db, 'remotive', undefined, feed(jobs));
+    await runDiscovery(db, 'remotive', {}, feed(jobs));
     const [o] = (await app.inject({ method: 'GET', url: '/opportunities' })).json().opportunities;
     await app.inject({ method: 'PATCH', url: `/opportunities/${o.id}`, payload: { status: 'REMOVED' } });
-    await runDiscovery(db, 'remotive', undefined, feed([{ ...jobs[0], title: 'Dev (updated)' }]));
+    await runDiscovery(db, 'remotive', {}, feed([{ ...jobs[0], title: 'Dev (updated)' }]));
     expect((await app.inject({ method: 'GET', url: '/opportunities' })).json().opportunities).toHaveLength(0);
     const hidden = (await app.inject({ method: 'GET', url: '/opportunities?status=REMOVED' })).json().opportunities;
     expect(hidden.map((x: { title: string }) => x.title)).toEqual(['Dev (updated)']);

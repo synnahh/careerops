@@ -27,6 +27,7 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n ==
 export function salary(j: Pick<JobFacts, 'salaryMin' | 'salaryMax' | 'salaryCurrency'>): string | null {
   const k = (v: string) => (Number(v) >= 1000 ? `${Math.round(Number(v) / 1000)}k` : v);
   const cur = j.salaryCurrency ? `${j.salaryCurrency} ` : '';
+  if (j.salaryMin && j.salaryMin === j.salaryMax) return `${cur}${k(j.salaryMin)}`;
   if (j.salaryMin && j.salaryMax) return `${cur}${k(j.salaryMin)} to ${k(j.salaryMax)}`;
   if (j.salaryMin) return `${cur}from ${k(j.salaryMin)}`;
   if (j.salaryMax) return `${cur}up to ${k(j.salaryMax)}`;

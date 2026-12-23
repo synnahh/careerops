@@ -5,6 +5,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { buildApp } from './app.js';
+import { sourceKeys } from './config.js';
 import * as schema from './db/schema.js';
 import type { Db } from './db/types.js';
 import { seedDemo } from './demo.js';
@@ -21,6 +22,7 @@ const app = await buildApp(
   db,
   { url: process.env.OLLAMA_URL ?? 'http://127.0.0.1:11434', model: process.env.OLLAMA_MODEL },
   demo ? 'demo' : 'local',
+  sourceKeys(process.env),
 );
 await app.listen({ port: Number(process.env.PORT ?? 3000), host: '127.0.0.1' });
 

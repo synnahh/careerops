@@ -8,7 +8,7 @@ Single-user, no auth (see ADR). Listens on 127.0.0.1; writes from other websites
 | Candidate | `GET/PUT /profile`, `PUT /profile/skills` (replaces set) |
 | Search profiles | `GET/POST /search-profiles`, `GET/PUT/DELETE /search-profiles/:id` (delete = archive), `POST /:id/activate`, `POST /:id/rescore`, `POST /search-profiles/preview` (ranks with unsaved settings, saves nothing) |
 | Opportunities | `GET /opportunities` (active postings ranked by active profile; `?q&minScore&status&searchProfileId&includeExcluded`), `GET /:id`, `PATCH /:id` (status: `REMOVED` dismisses, `ACTIVE` restores), `POST /opportunities` (manual), `POST /opportunities/import` |
-| Discovery | `GET /discovery/sources`, `POST /discovery/run {source, query}` |
+| Discovery | `GET /discovery/sources` (which are set up, plus the active search's words and place), `POST /discovery/run {source, query?, where?}` |
 | Applications | `GET/POST /applications`, `GET/PATCH /applications/:id`, `POST /:id/transition`, `GET /applications/transitions` |
 | Resumes | `GET/POST /resumes`; attach with `PATCH /applications/:id {resumeVersionId}` |
 | Outreach | `GET/POST /contacts`, `PATCH /contacts/:id`, `GET/POST /outreach`, `PATCH /outreach/:id`, `POST /outreach/:id/{approve,discard,mark-sent}`, `GET /outreach/:id/events`, `GET /outreach/quota` |
@@ -22,7 +22,8 @@ Single-user, no auth (see ADR). Listens on 127.0.0.1; writes from other websites
 - **Matches are persisted** in `opportunity_match` and recomputed on activate, profile edit, skill change, and every import/discovery run.
 - **Import dedups** on `(source, source_job_id)`; material changes write an `opportunity_snapshot`; unchanged re-sightings only bump `last_seen_at`. A re-sighting reactivates an expired or closed posting but never one the user dismissed.
 - **Review checkpoint is structural**: `SUBMITTED` is reachable only from `READY_FOR_REVIEW` (state machine). The tool never submits anything externally.
-- **Discovery** is on-demand only. The Remotive adapter hits their public API; their terms ask for attribution and very low request volume, so there is no scheduler. Add sources by implementing `SourceAdapter` in `src/discovery.ts`.
+- **Discovery** is on-demand only, with no scheduler: Remotive and Adzuna both limit how much you can call them. Add sources by implementing `SourceAdapter` in `src/discovery.ts`. Every field from a job board is untrusted: checked, stripped of HTML, capped, and skipped if it doesn't fit.
+- **Adzuna** (`/jobs/au/search`) needs `ADZUNA_APP_ID` and `ADZUNA_APP_KEY`. A typed query must match every word; with none, any single word from the active search will do, minus its ruled-out words. Their descriptions stop at 500 characters, so scores rest on the start of the ad. Salaries marked `salary_is_predicted` are kept as a labelled note, not as pay. Their terms allow personal job search; showing listings to other people needs attribution, and behind a login needs a licence.
 - **Local mode is Postgres in-process.** `npm run dev:local` saves PGlite files to `apps/api/.data` (`DATA_DIR` overrides); `npm run demo` is in-memory with invented data. Both run the real migrations.
 - **Tests run on real Postgres semantics** via PGlite (partial unique indexes, identity columns) with the actual Drizzle migrations.
 - **Outreach never sends.** No platform integration, so no platform automation terms are engaged. The user sends by hand and marks it sent. Rules: approval required (also a DB check constraint), editing voids approval, one unsent message per contact, 5 sends a day, 14-day per-contact cooldown, do-not-contact flag, event log.

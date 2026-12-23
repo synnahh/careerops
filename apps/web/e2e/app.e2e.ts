@@ -132,7 +132,7 @@ test('download a backup and restore it into an empty CareerOps', async ({ page }
   // Into the server that has data: refused.
   const picker = page.locator('input[type=file]');
   await picker.setInputFiles(file);
-  await expect(page.getByText(/only works into an empty CareerOps/)).toBeVisible();
+  await expect(page.locator('.toast', { hasText: /only works into an empty CareerOps/ })).toBeVisible();
 
   // Point the same page at the empty server.
   await page.route('http://localhost:3183/**', (route) => route.continue({ url: route.request().url().replace(':3183', ':3184') }));
@@ -184,4 +184,35 @@ test('the newest notes win when saves overlap', async ({ page }) => {
   await expect.poll(() => landed).toBe(2);
   await page.reload();
   await expect(drawer.getByLabel('Notes')).toHaveValue('Better thought');
+});
+
+test('finding Australian jobs: setup steps first, then a search', async ({ page }) => {
+  await page.goto('/#/opportunities');
+  await page.getByRole('button', { name: 'Find jobs' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('link', { name: 'Register with Adzuna' })).toBeVisible();
+  await expect(dialog.getByText('ADZUNA_APP_KEY=')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Search Adzuna' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  // Pretend a key is set, and answer the search here: tests never call Adzuna.
+  await page.route('**/discovery/sources', (r) => r.fulfill({ json: { sources: [{ id: 'adzuna', ready: true }], search: { words: ['typescript'], where: 'sydney' } } }));
+  let sent: unknown;
+  let answer = { created: 0, updated: 0, unchanged: 0, total: 0 };
+  await page.route('**/discovery/run', (r) => {
+    sent = r.request().postDataJSON();
+    return r.fulfill({ json: answer });
+  });
+  await page.getByRole('button', { name: 'Find jobs' }).click();
+  await expect(dialog.getByLabel('What')).toBeFocused();
+  await expect(dialog.getByText('your active search: TypeScript')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Search Adzuna' }).click();
+  await expect(page.getByText('Nothing found. Try fewer words')).toBeVisible();
+  expect(sent).toEqual({ source: 'adzuna', where: 'Sydney' });
+  answer = { created: 48, updated: 0, unchanged: 2, total: 312 };
+  await dialog.getByLabel('What').fill('graduate developer');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('48 new postings, 0 updated, 2 already here. These are the newest 50 of 312')).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  expect(sent).toEqual({ source: 'adzuna', query: 'graduate developer', where: 'Sydney' });
 });

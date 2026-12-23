@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { APPLICATION_STATES, nextStates } from '../applicationState.js';
 import * as s from '../db/schema.js';
 import type { Db } from '../db/types.js';
-import { runDiscovery, SOURCES } from '../discovery.js';
+import { anyWords, runDiscovery, sourceStatus, type SourceKeys } from '../discovery.js';
 import type { LlmConfig } from '../drafting.js';
 import { exportAll, restoreAll } from '../backup.js';
 import { applicationsDetailed, dashboard } from '../insights.js';
@@ -14,6 +14,7 @@ import {
   analyticsSummary,
   createApplication,
   HttpError,
+  loadMatchProfile,
   normaliseSkill,
   opportunitiesWithMatches,
   rescore,
@@ -156,7 +157,7 @@ async function activeProfileId(db: Db): Promise<number | null> {
   return p?.id ?? null;
 }
 
-export async function registerRoutes(app: FastifyInstance, db: Db, llm: LlmConfig) {
+export async function registerRoutes(app: FastifyInstance, db: Db, llm: LlmConfig, keys: SourceKeys = {}) {
   app.setErrorHandler((err, _req, reply) => {
     if (err instanceof HttpError) return reply.status(err.statusCode).send({ error: err.message });
     if (err instanceof z.ZodError) {
@@ -364,10 +365,20 @@ export async function registerRoutes(app: FastifyInstance, db: Db, llm: LlmConfi
   });
 
   // ----- Discovery -----
-  app.get('/discovery/sources', async () => Object.keys(SOURCES));
+  const activeSearch = async () => {
+    const pid = await activeProfileId(db);
+    const p = pid ? await loadMatchProfile(db, pid) : null;
+    return { anyOf: p?.includeTerms.map((t) => t.term) ?? [], exclude: p?.excludeTerms ?? [], where: p?.regions[0] ?? '' };
+  };
+  app.get('/discovery/sources', async () => {
+    const { anyOf, where } = await activeSearch();
+    return { sources: sourceStatus(keys), search: { words: anyWords(anyOf), where } };
+  });
   app.post('/discovery/run', async (req) => {
-    const b = z.object({ source: z.string().trim().min(1).max(50), query: z.string().trim().max(200).optional() }).parse(req.body);
-    const result = await runDiscovery(db, b.source, b.query);
+    const b = z.object({ source: z.string().trim().min(1).max(50), query: z.string().trim().max(200).optional(), where: z.string().trim().max(200).optional() }).parse(req.body);
+    const { anyOf, exclude } = await activeSearch();
+    if (b.source === 'adzuna' && !b.query && !anyOf.length) throw new HttpError(400, 'Type what you are looking for, or add words to your active search');
+    const result = await runDiscovery(db, b.source, { query: b.query, where: b.where, anyOf, exclude }, undefined, keys);
     const pid = await activeProfileId(db);
     if (pid) await rescore(db, pid);
     return result;

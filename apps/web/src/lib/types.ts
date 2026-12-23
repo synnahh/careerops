@@ -8,6 +8,7 @@ export type Level = 'student' | 'graduate' | 'junior' | 'mid' | 'senior';
 export const LEVELS: Level[] = ['student', 'graduate', 'junior', 'mid', 'senior'];
 export const WORK_MODES: WorkMode[] = ['hybrid', 'remote', 'onsite'];
 
+export interface Sources { sources: { id: string; ready: boolean }[]; search: { words: string[]; where: string } }
 export interface Meta { mode: 'postgres' | 'local' | 'demo'; draftingModel: string | null }
 export interface Breakdown {
   score: number;

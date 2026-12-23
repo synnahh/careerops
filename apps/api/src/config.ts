@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { SourceKeys } from './discovery.js';
 
 // The only place process.env is read. Fails fast with a readable error.
 const schema = z.object({
@@ -16,9 +17,18 @@ const schema = z.object({
   OLLAMA_URL: z.string().url().default('http://127.0.0.1:11434'),
   OLLAMA_MODEL: z.string().optional(),
   WEB_ORIGIN: z.string().url().default('http://localhost:5173'),
+  // Optional: Australian job search. Free keys from https://developer.adzuna.com/signup
+  ADZUNA_APP_ID: z.string().optional(),
+  ADZUNA_APP_KEY: z.string().optional(),
 });
 
 export type Config = z.infer<typeof schema>;
+
+/** Both halves or nothing. Blank lines in .env count as not set. */
+export function sourceKeys(env: { ADZUNA_APP_ID?: string; ADZUNA_APP_KEY?: string }): SourceKeys {
+  const [appId, appKey] = [env.ADZUNA_APP_ID?.trim(), env.ADZUNA_APP_KEY?.trim()];
+  return appId && appKey ? { adzuna: { appId, appKey } } : {};
+}
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const parsed = schema.safeParse(env);

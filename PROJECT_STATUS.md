@@ -9,6 +9,7 @@ A working single-user app for running a job search: find and score postings, mov
 | Area | State | Verified by |
 |---|---|---|
 | Discovery: Remotive, JSON import, manual entry | Done | API tests (fake feed); Remotive not called live in CI |
+| Discovery: Australian jobs from Adzuna | Built, waiting for a key | API and browser tests with sample data. Only the wrong-key reply was checked against the live API |
 | Explainable scoring and skill gaps | Done | API tests |
 | Search profiles with live ranking preview | Done | API tests, browser |
 | Pipeline with required review before submit | Done | API tests, browser drag and drop |
@@ -22,14 +23,14 @@ A working single-user app for running a job search: find and score postings, mov
 | Supabase / hosted Postgres | Tests written for a real Postgres 17 server, run in CI. Supabase itself untested | CI only |
 | Login | Not built (by design so far) | — |
 
-Checks on the last commit: API 59 tests (plus 2 that need a Postgres server and run in CI), web 10 tests, 10 browser tests, lint, types and build all pass. `npm audit`: 0 in both apps, dev tools included.
+Checks on the last commit: API 65 tests (plus 2 that need a Postgres server and run in CI), web 10 tests, 11 browser tests, lint, types and build all pass. `npm audit`: 0 in both apps, dev tools included.
 
 ## Roadmap
 
 Ordered by value. "Next" is what makes the biggest difference now.
 
 1. **Supabase smoke test.** Needs a Supabase project and `DATABASE_URL` from Rob ([TECHNICAL_DEBT.md](TECHNICAL_DEBT.md) #2).
-2. **More job sources,** each behind the `SourceAdapter` interface, respecting each site's terms.
+2. **First real Adzuna search.** Needs a free key from Rob. Then check pay, places and duplicates against real postings.
 3. **Phase 6: login,** only if CareerOps will ever be hosted.
 
 ## Related docs

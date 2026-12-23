@@ -6,7 +6,7 @@ const api = (port: number, script: string, env: Record<string, string> = {}) => 
   command: `npm run ${script}`,
   cwd: '../api',
   url: `http://127.0.0.1:${port}/health`,
-  env: { PORT: String(port), WEB_ORIGIN: web, OLLAMA_MODEL: '', ...env },
+  env: { PORT: String(port), WEB_ORIGIN: web, OLLAMA_MODEL: '', ADZUNA_APP_ID: '', ADZUNA_APP_KEY: '', ...env },
   reuseExistingServer: false,
 });
 

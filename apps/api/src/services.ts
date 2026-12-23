@@ -122,6 +122,7 @@ const MATERIAL: (keyof RawOpportunity)[] = [
   'workMode',
   'salaryMin',
   'salaryMax',
+  'salaryRaw',
   'experienceLevel',
   'descriptionText',
   'closingDate',

@@ -352,6 +352,12 @@ dialog.palette { margin-top: 12vh; width: min(600px, calc(100vw - 24px)); border
 /* Forms */
 .form { display: grid; gap: 16px; align-content: start; }
 .form.divided { margin-top: 22px; padding-top: 22px; border-top: 1px solid var(--line); }
+.form h3 { font-size: 1rem; }
+.setup ol { display: grid; gap: 10px; padding-left: 20px; list-style: decimal; font-size: 0.9375rem; }
+.setup pre { margin-top: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; user-select: all; }
+.setup :is(code, pre) { font-family: ui-monospace, Consolas, monospace; font-size: 0.8125rem; }
+/* Adzuna's terms ask for a link of at least 116 by 23 pixels. */
+.credit a { display: block; width: fit-content; min-width: 116px; min-height: 23px; font-weight: 620; }
 .form footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .grow { flex: 1; }
 .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }

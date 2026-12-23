@@ -4,7 +4,7 @@ import { Empty, Field, Loading, Modal, Score, useAction, useToast } from '../com
 import { send, useLoad } from '../lib/api';
 import { ago, capital, closing, mentions, MODE_LABEL, place, plural, safeUrl, salary, skillName, STATE_LABEL } from '../lib/format';
 import { go, href } from '../lib/route';
-import { LEVELS, WORK_MODES, type Opportunity } from '../lib/types';
+import { LEVELS, WORK_MODES, type Meta, type Opportunity, type Sources } from '../lib/types';
 
 const DIMENSION: Record<string, string> = { keywords: 'Keywords', location: 'Location', salary: 'Pay', experience: 'Level', recency: 'Freshness' };
 
@@ -69,17 +69,44 @@ export function AddOpportunity({ onClose }: { onClose: () => void }) {
   );
 }
 
+interface Found { created: number; updated: number; unchanged: number; total?: number }
+
+function AdzunaSetup({ demo }: { demo: boolean }) {
+  return (
+    <section className="form setup">
+      <h3>Australian jobs</h3>
+      <p>CareerOps can search Adzuna for jobs near you. It needs a free key, which stays in a file on this computer.</p>
+      <ol>
+        <li><a href="https://developer.adzuna.com/signup" target="_blank" rel="noopener noreferrer">Register with Adzuna</a> to get an app ID and an app key.</li>
+        <li>Add both to <code>apps/api/.env</code> (create the file if it isn't there):<pre>{'ADZUNA_APP_ID=your app ID\nADZUNA_APP_KEY=your app key'}</pre></li>
+        <li>{demo ? <>Stop this demo and start CareerOps with <code>npm run dev:local</code>. The demo never uses your key.</> : 'Restart the CareerOps API.'}</li>
+      </ol>
+    </section>
+  );
+}
+
 function FindJobs({ onClose }: { onClose: () => void }) {
+  const { data, error, reload } = useLoad<Sources>('/discovery/sources');
+  if (data) return <FindJobsForm {...data} onClose={onClose} />;
+  return error ? <Modal title="Find jobs" onClose={onClose}><Loading error={error} retry={reload} /></Modal> : null;
+}
+
+function FindJobsForm({ sources, search: { words, where: near }, onClose }: Sources & { onClose: () => void }) {
   const { run, busy } = useAction();
   const toast = useToast();
+  const { data: meta } = useLoad<Meta>('/meta');
+  const [what, setWhat] = useState('');
+  const [where, setWhere] = useState(capital(near));
   const [query, setQuery] = useState('');
-  const report = (r: { created: number; updated: number; unchanged: number }) => {
-    toast(`${plural(r.created, 'new posting')}, ${r.updated} updated, ${r.unchanged} already here`);
+  const report = (r: Found) => {
+    const seen = r.created + r.updated + r.unchanged;
+    if (!seen) return toast('Nothing found. Try fewer words or a wider area.');
+    toast(`${plural(r.created, 'new posting')}, ${r.updated} updated, ${r.unchanged} already here${r.total ? `. These are the newest ${seen} of ${r.total.toLocaleString()}` : ''}`);
     onClose();
   };
-  const search = (e: FormEvent) => {
+  const search = (source: string, body: object) => (e: FormEvent) => {
     e.preventDefault();
-    void run(async () => report(await send('POST', '/discovery/run', { source: 'remotive', query: query.trim() || undefined })));
+    void run(async () => report(await send<Found>('POST', '/discovery/run', { source, ...body })));
   };
   const importFile = (file: File) =>
     run(async () => {
@@ -90,17 +117,33 @@ function FindJobs({ onClose }: { onClose: () => void }) {
         throw new Error("That file isn't valid JSON.");
       }
       if (!Array.isArray(items)) throw new Error('The file needs to contain a list of postings.');
-      report(await send('POST', '/opportunities/import', { source: 'IMPORT', items }));
+      report(await send<Found>('POST', '/opportunities/import', { source: 'IMPORT', items }));
     });
   return (
     <Modal title="Find jobs" onClose={onClose}>
-      <form className="form" onSubmit={search}>
-        <Field label="Search remote jobs" hint="Uses the public Remotive job board. They ask for only a few searches a day.">
-          <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="typescript" />
+      {sources.some((s) => s.id === 'adzuna' && s.ready) ? (
+        <form className="form" onSubmit={search('adzuna', { query: what.trim() || undefined, where: where.trim() || undefined })}>
+          <h3>Australian jobs</h3>
+          <div className="two">
+            <Field label="What"><input maxLength={200} required={!words.length} value={what} onChange={(e) => setWhat(e.target.value)} placeholder="graduate developer" /></Field>
+            <Field label="Where"><input maxLength={200} value={where} onChange={(e) => setWhere(e.target.value)} placeholder="Anywhere in Australia" /></Field>
+          </div>
+          <p className="sub">
+            {words.length ? `Leave What empty to use your active search: ${words.map(skillName).join(', ')}. ` : ''}
+            Finds jobs from the last 30 days, within 50 km.
+          </p>
+          <footer><button className="primary" disabled={busy}>{busy ? 'Searching' : 'Search Adzuna'}</button></footer>
+        </form>
+      ) : <AdzunaSetup demo={meta?.mode === 'demo'} />}
+      <form className="form divided" onSubmit={search('remotive', { query: query.trim() || undefined })}>
+        <h3>Remote jobs worldwide</h3>
+        <Field label="Keywords" hint="Uses the public Remotive job board. They ask for only a few searches a day.">
+          <input maxLength={200} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="typescript" />
         </Field>
-        <footer><button className="primary" disabled={busy}>{busy ? 'Searching' : 'Search Remotive'}</button></footer>
+        <footer><button disabled={busy}>{busy ? 'Searching' : 'Search Remotive'}</button></footer>
       </form>
       <div className="form divided">
+        <h3>From a file</h3>
         <Field label="Import a JSON file" hint='A list of postings. Each needs "title" and "companyName". Add "sourceJobId" to avoid duplicates.'>
           <span className="file">
             <FileUp size={16} aria-hidden="true" />
@@ -199,6 +242,12 @@ function Detail({ o, skill }: { o: Opportunity; skill?: string }) {
       <section>
         <h3>Description</h3>
         <p className="prose">{o.descriptionText ?? 'No description was saved with this posting.'}</p>
+        {o.source === 'ADZUNA' && (
+          <p className="sub credit">
+            <a href="https://www.adzuna.com.au" target="_blank" rel="noopener noreferrer">Jobs by Adzuna</a>
+            Adzuna shares only the start of each ad, so the score is based on that. Open the posting to read the rest.
+          </p>
+        )}
       </section>
     </article>
   );

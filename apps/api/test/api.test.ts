@@ -83,8 +83,8 @@ describe('search profiles + opportunities', () => {
           jobs: [{ id: 7, url: 'https://r.example/7', title: 'Dev', company_name: 'Co', publication_date: '2026-12-01T00:00:00', description: '<p>Hi &amp; <b>TS</b></p>' }],
         }),
       )) as unknown as typeof fetch;
-    expect(await runDiscovery(ctx.db, 'remotive', 'ts', fake)).toMatchObject({ fetched: 1, created: 1 });
-    expect(await runDiscovery(ctx.db, 'remotive', 'ts', fake)).toMatchObject({ unchanged: 1 });
+    expect(await runDiscovery(ctx.db, 'remotive', { query: 'ts' }, fake)).toMatchObject({ fetched: 1, created: 1 });
+    expect(await runDiscovery(ctx.db, 'remotive', { query: 'ts' }, fake)).toMatchObject({ unchanged: 1 });
     const [o] = (await call('GET', '/opportunities')).json().opportunities;
     expect(o.descriptionText).toBe('Hi & TS');
     expect((await call('POST', '/discovery/run', { source: 'nope' })).statusCode).toBe(400);
