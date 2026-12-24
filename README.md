@@ -26,6 +26,20 @@ Australian job search uses [Adzuna](https://www.adzuna.com.au) and needs a free 
 
 ## ▶️ Run it
 
+**The app** (Node 22.13 or newer):
+
+```bash
+cd apps/api && npm install
+cd ../web && npm install
+cd ../desktop && npm install
+npm start           # builds, then opens CareerOps on your own data
+npm run shortcut    # Windows: puts CareerOps on your desktop
+```
+
+Your data is saved in `apps/api/.data`, with a daily backup in `apps/api/.data-backups`. After changing code, run `npm start` again to rebuild.
+
+**For development, or to try it with made-up data:**
+
 ```bash
 # API: pick one
 cd apps/api && npm install
@@ -56,6 +70,7 @@ To use Supabase or another Postgres instead: set `DATABASE_URL` in `apps/api/.en
 CareerOps/
 ├── apps/
 │   ├── api/              🔌 Fastify + Drizzle: profiles, search profiles, opportunities, discovery, matching, applications, analytics
+│   ├── desktop/          🖥️ Electron window that runs the other two as one app
 │   └── web/              🖥️ React + Vite: dashboard, opportunities, pipeline, searches, outreach, profile
 ├── docs/
 │   ├── architecture/     🏛️ data model decisions, ADRs

@@ -2,6 +2,12 @@
 
 Newest first. Dates are when the work was committed.
 
+## 2026-12-24: CareerOps is a desktop app
+- **One window, one double-click.** `apps/desktop` starts the API, shows the app on your own data and stops everything when you close it. No terminals.
+- **A backup every day** you use it, in `apps/api/.data-backups`. The newest 14 are kept. Restore one from Profile.
+- Only one program can use your data at a time, so two copies can't damage it.
+- Job ads open in your normal browser. The CareerOps menu opens the job search key file and the backups folder.
+
 ## 2026-12-23: Australian job search
 - **Find jobs searches Adzuna** for Australian postings: what and where, or leave "what" empty to use the words in your active search. Newest 50 from the last 30 days, within 50 km.
 - Needs a free Adzuna key in `apps/api/.env`. Find jobs shows the steps until one is set. Built and tested with sample data; not yet run with a real key.

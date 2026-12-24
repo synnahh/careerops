@@ -1,0 +1,16 @@
+{
+  "name": "careerops-desktop",
+  "version": "0.0.0",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "postinstall": "install-electron",
+    "build": "npm --prefix ../api run build && npm --prefix ../web run build",
+    "start": "npm run build && electron .",
+    "shortcut": "powershell -NoProfile -ExecutionPolicy Bypass -File shortcut.ps1",
+    "test": "node smoke.mjs"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2"
+  }
+}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
+// The built app is served by the API itself, so it needs no address.
+export const API_URL = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://localhost:3000' : '');
 
 export async function get<T>(path: string): Promise<T> {
   return request<T>(path);
@@ -22,7 +23,7 @@ export async function request<T>(path: string, init: { method?: string; body?: u
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     });
   } catch {
-    throw new Error("Can't reach the CareerOps API. Check that it is running, then try again.");
+    throw new Error("Can't reach the CareerOps API. Close CareerOps and open it again.");
   }
   if (res.status === 204) return undefined as T;
   const data = (await res.json().catch(() => ({}))) as { error?: string };

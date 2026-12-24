@@ -3,8 +3,10 @@ dist/
 coverage/
 *.log
 
-# Local PGlite database (personal data)
+# Local PGlite database, its lock and its backups (personal data)
 .data/
+.data-lock*
+.data-backups/
 .DS_Store
 
 # Secrets: never commit real env files, only the .env.example templates

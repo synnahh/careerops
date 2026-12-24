@@ -78,8 +78,8 @@ function AdzunaSetup({ demo }: { demo: boolean }) {
       <p>CareerOps can search Adzuna for jobs near you. It needs a free key, which stays in a file on this computer.</p>
       <ol>
         <li><a href="https://developer.adzuna.com/signup" target="_blank" rel="noopener noreferrer">Register with Adzuna</a> to get an app ID and an app key.</li>
-        <li>Add both to <code>apps/api/.env</code> (create the file if it isn't there):<pre>{'ADZUNA_APP_ID=your app ID\nADZUNA_APP_KEY=your app key'}</pre></li>
-        <li>{demo ? <>Stop this demo and start CareerOps with <code>npm run dev:local</code>. The demo never uses your key.</> : 'Restart the CareerOps API.'}</li>
+        <li>{navigator.userAgent.includes('Electron') ? <>In the menu at the top, choose <b>CareerOps</b>, then <b>Job search key</b>. Fill in both lines and save:</> : <>Add both to <code>apps/api/.env</code> (create the file if it isn't there):</>}<pre>{'ADZUNA_APP_ID=your app ID\nADZUNA_APP_KEY=your app key'}</pre></li>
+        <li>{demo ? <>Close this demo and open the CareerOps app. The demo never uses your key.</> : 'Close CareerOps and open it again.'}</li>
       </ol>
     </section>
   );
